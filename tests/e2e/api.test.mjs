@@ -23,17 +23,19 @@ const order = (over = {}) => ({
   phone: '+998901234567', comment: '', paymentMethod: 'cash', changeFrom: null, expectedTotal: products[0].price, ...over,
 });
 
+const CODE = 'ASAL-7K4Q-92';
 const setup = (headers) => fetch(`${BASE}/api/setup`, { method: 'POST', headers });
 
 test('bot tokeni himoyalangan soʻrov bilan kiritiladi', async () => {
   assert.equal((await anon('GET', '/bootstrap')).status, 200, 'tokensiz ham menyu ochiladi');
-  const code = { 'x-setup-code': 'local-admin' };
-  assert.equal((await setup({ 'x-setup-code': 'xato', 'x-bot-token': TOKEN })).status, 401);
+  const code = { 'x-setup-secret': 'local-secret' };
+  assert.equal((await setup({ 'x-setup-secret': 'xato', 'x-bot-token': TOKEN })).status, 401);
   assert.equal((await setup({ ...code, 'x-bot-token': 'salom' })).status, 400);
   assert.equal((await setup({ ...code, 'x-bot-token': '100:YAROQSIZ_TOKEN_0000000' })).status, 400);
   assert.equal((await B('GET', '/orders')).status, 500, 'yaroqsiz token saqlanmasin');
-  const r = await setup({ ...code, 'x-bot-token': TOKEN });
-  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test' });
+  assert.equal((await setup({ ...code, 'x-bot-token': TOKEN, 'x-admin-code': '12345678' })).status, 400);
+  const r = await setup({ ...code, 'x-bot-token': TOKEN, 'x-admin-code': CODE });
+  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test', admins: 0 });
   assert.equal((await B('GET', '/orders')).status, 200);
 });
 
@@ -47,20 +49,46 @@ test('begona va imzosiz kirish yopiq', async () => {
   assert.equal(boot.body.me, null);
 });
 
-test('admin: bir martalik kod, keyin taklif havolasi', async () => {
-  await start(other, '/start admin_notogri');
+test('admin faqat kod bilan kiradi', async () => {
+  const login = (who, code) => who('POST', '/admin-login', { code });
+  // Botni birinchi ochgan yoki eski havolani bosgan odam admin bo'lib qolmaydi.
+  await start(owner, '/start');
+  await start(owner, '/start admin_local-secret');
+  await start(owner, '/admin');
+  assert.equal((await A('GET', '/admin/stats')).status, 403);
+  assert.equal((await login(anon, CODE)).status, 401);
+  assert.equal((await login(A, 'local-secret')).status, 403, 'server kaliti admin kodi emas');
+  assert.equal((await login(A, ' asal 7k4q-92 ')).status, 200, 'katta-kichik harf va boʻshliq farq qilmasin');
+  assert.equal((await A('GET', '/admin/stats')).status, 200);
+
+  const S = client(staff);
+  assert.equal((await login(S, CODE)).status, 200);
+  await wait(300);
+  const told = (await calls()).filter((c) => c.method === 'sendMessage' && /kod bilan/.test(c.body.text));
+  assert.deepEqual(told.map((c) => c.body.chat_id), [owner.id], 'yangi admin haqida qolganlar biladi');
+});
+
+test('kodni taxmin qilib boʻlmaydi', async () => {
+  const tries = await Promise.all(Array.from({ length: 12 }, (_, i) => O('POST', '/admin-login', { code: `TAXMIN-${i}` })));
+  assert.ok(tries.filter((r) => r.status === 403).length <= 5, 'soatiga 5 tadan koʻp urinish oʻtmasin');
+  assert.ok(tries.every((r) => r.status === 403 || r.status === 429));
+  assert.equal((await O('POST', '/admin-login', { code: CODE })).status, 429, 'chegaradan keyin toʻgʻri kod ham kutadi');
   assert.equal((await O('GET', '/admin/stats')).status, 403);
-  await start(owner, '/start admin_local-admin');
-  assert.equal((await A('GET', '/admin/stats')).status, 200, 'baza toza boʻlishi kerak');
-  await start(other, '/start admin_local-admin');
-  assert.equal((await O('GET', '/admin/stats')).status, 403, 'kod ikkinchi marta ishlamasin');
-  const { body } = await A('POST', '/admin/admins/invite');
-  const token = body.link.split('start=')[1];
-  await start(staff, `/start ${token}`);
-  assert.equal((await client(staff)('GET', '/admin/stats')).status, 200);
-  await start(other, `/start ${token}`);
-  assert.equal((await O('GET', '/admin/stats')).status, 403);
-  assert.equal((await A('DELETE', `/admin/admins/${owner.id}`)).status, 400);
+});
+
+test('kodni almashtirish va botni yangi egasiga topshirish', async () => {
+  const S = client(staff);
+  assert.equal((await O('PUT', '/admin/code', { code: 'BEGONA-KOD-1', removeOthers: true })).status, 403);
+  for (const weak of ['1234', '12345678', 'aaaaaaaaaa']) assert.equal((await A('PUT', '/admin/code', { code: weak, removeOthers: false })).status, 400, weak);
+  assert.equal((await A('PUT', '/admin/code', { code: 'YANGI-5T8W-31', removeOthers: true })).status, 200);
+  assert.equal((await A('GET', '/admin/stats')).status, 200);
+  assert.equal((await S('GET', '/admin/stats')).status, 403, 'eski adminlar chiqarilsin');
+  assert.equal((await S('POST', '/admin-login', { code: CODE })).status, 403, 'eski kod ishlamasin');
+  assert.equal((await S('POST', '/admin-login', { code: 'yangi5t8w31' })).status, 200);
+  assert.equal((await S('DELETE', `/admin/admins/${staff.id}`)).status, 200, 'oʻzi chiqib keta oladi');
+  assert.equal((await S('GET', '/admin/stats')).status, 403);
+  assert.equal((await S('POST', '/admin-login', { code: 'YANGI-5T8W-31' })).status, 200);
+  assert.equal((await A('PUT', '/admin/code', { code: CODE, removeOthers: false })).status, 200);
 });
 
 test('sozlamalar tekshiriladi va saqlanadi', async () => {
@@ -175,7 +203,7 @@ test('statistika va botni sozlash', async () => {
   const { body: s } = await A('GET', '/admin/stats');
   assert.equal(s.days.length, 14);
   assert.ok(s.today.revenue > 0 && s.top.length > 0);
-  const r = await fetch(`${BASE}/api/setup`, { method: 'POST', headers: { 'x-setup-code': 'local-admin' } });
-  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test' });
+  const r = await fetch(`${BASE}/api/setup`, { method: 'POST', headers: { 'x-setup-secret': 'local-secret' } });
+  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test', admins: 2 });
   assert.ok((await calls()).some((c) => c.method === 'setWebhook' && c.body.url === 'https://local.test/api/bot'));
 });

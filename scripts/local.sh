@@ -12,10 +12,11 @@ if ! "${RUN[@]}" "$PG_BIN/pg_ctl" -D "$DATA" status >/dev/null 2>&1; then
   "${RUN[@]}" test -d "$DATA" || "${RUN[@]}" "$PG_BIN/initdb" -D "$DATA" -U postgres -A trust >/dev/null
   "${RUN[@]}" "$PG_BIN/pg_ctl" -D "$DATA" -o "-p 5433 -k /tmp -c listen_addresses=127.0.0.1" -l /tmp/moloko-pg.log -w start >/dev/null
 fi
+if [ -n "${FRESH_DB:-}" ]; then "$PG_BIN/dropdb" -U postgres -p 5433 --if-exists moloko; fi
 "$PG_BIN/psql" -U postgres -p 5433 -tc "SELECT 1 FROM pg_database WHERE datname='moloko'" | grep -q 1 ||
   "$PG_BIN/createdb" -U postgres -p 5433 moloko
 export DATABASE_URL=postgres://postgres@127.0.0.1:5433/moloko
-export BOT_TOKEN=${BOT_TOKEN-100:LOCAL_TEST_TOKEN_000000} ADMIN_CODE=local-admin APP_URL=https://local.test TELEGRAM_API=http://127.0.0.1:4010
+export BOT_TOKEN=${BOT_TOKEN-100:LOCAL_TEST_TOKEN_000000} SETUP_SECRET=local-secret APP_URL=https://local.test TELEGRAM_API=http://127.0.0.1:4010
 node scripts/mock-telegram.mjs &
 MOCK=$!
 node node_modules/next/dist/bin/next "${1:-dev}" -p "${PORT:-3000}" &

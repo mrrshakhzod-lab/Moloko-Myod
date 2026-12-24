@@ -4,6 +4,7 @@ import { ArrowLeft, Heart, Home, LayoutDashboard, ReceiptText, ShoppingBag, Stor
 import dynamic from 'next/dynamic';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { money } from '@/lib/shared/format';
+import type { Me } from '@/lib/shared/types';
 import { cartLines, cartSubtotal, useShop, type Page, type Tab } from '@/lib/client/store';
 import { startTelegram, tg } from '@/lib/client/tg';
 import { Cafe } from './Cafe';
@@ -18,15 +19,17 @@ import { Button } from './ui';
 const AdminTab = dynamic(() => import('./admin/AdminTab').then((m) => m.AdminTab), { ssr: false });
 const AdminPage = dynamic(() => import('./admin/AdminPage').then((m) => m.AdminPage), { ssr: false });
 
-/** Bot tugmalari ?order=1001 yoki ?admin=1001 bilan ochadi. */
-function readDeepLink(isAdmin: boolean) {
+/** Bot tugmalari ?order=1001, ?admin=1001 yoki ?admin=home bilan ochadi. */
+function readDeepLink(me: Me | null) {
   const q = new URLSearchParams(location.search);
   const { open, setTab } = useShop.getState();
   const order = Number(q.get('order'));
   if (order) {
     setTab('orders');
     open({ name: 'order', id: order });
-  } else if (q.has('admin') && isAdmin) {
+  } else if (q.has('admin') && me && !me.isAdmin) {
+    open({ name: 'admin-login' });
+  } else if (q.has('admin') && me) {
     setTab('admin');
     const id = Number(q.get('admin'));
     if (id) open({ name: 'admin-order', id });
@@ -109,7 +112,7 @@ export function App() {
   useEffect(() => {
     if (data && !linked.current) {
       linked.current = true;
-      readDeepLink(Boolean(data.me?.isAdmin));
+      readDeepLink(data.me);
     }
   }, [data]);
 

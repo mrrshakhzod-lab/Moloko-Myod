@@ -2,13 +2,13 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { db } from './db.ts';
 
 /**
- * Bot tokeni bazada shifrlangan holda turadi, kaliti ADMIN_CODE dan olinadi:
+ * Bot tokeni bazada shifrlangan holda turadi, kaliti SETUP_SECRET dan olinadi:
  * baza nusxasi begona qo'lga tushsa ham bot tokeni ochilmaydi.
  */
 function key(): Buffer {
-  const code = process.env.ADMIN_CODE;
-  if (!code) throw new Error('ADMIN_CODE sozlanmagan');
-  return createHash('sha256').update(`bot-token:${code}`).digest();
+  const secret = process.env.SETUP_SECRET;
+  if (!secret) throw new Error('SETUP_SECRET sozlanmagan');
+  return createHash('sha256').update(`bot-token:${secret}`).digest();
 }
 
 export function seal(text: string): Buffer {

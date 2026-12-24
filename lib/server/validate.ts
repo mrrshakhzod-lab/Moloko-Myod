@@ -126,3 +126,6 @@ export const settingsSchema = z
   })
   .refine((s) => s.deliveryEnabled || s.pickupEnabled, 'Yetkazish yoki olib ketishdan kamida bittasi yoqilgan boʻlsin')
   .refine((s) => !s.cardNumber || s.cardOwner, 'Karta egasining ismini yozing');
+
+export const codeSchema = z.object({ code: required(100, 'Kodni kiriting') });
+export const newCodeSchema = codeSchema.extend({ removeOthers: z.boolean() });

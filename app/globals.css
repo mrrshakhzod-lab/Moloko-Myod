@@ -138,33 +138,59 @@ dd {
 /* ---------- Logotip ---------- */
 .logo {
   color: var(--ink);
-  --bee-line: #b57f22;
 }
 .logo .ink {
   fill: currentColor;
 }
-.logo .wing path {
-  fill: #f3dfae;
+.logo .bee-lines path {
+  stroke: #a56a0e;
+  stroke-width: 11;
 }
-.logo .body path {
-  fill: #f8ebca;
-}
-.logo .body .alt {
-  fill: #ebb94b;
-}
-.logo .tail {
-  fill: #96601a;
-}
-.logo .wing path,
-.logo .body path,
-.logo .tail {
-  stroke: var(--bee-line);
-  stroke-width: 14;
-}
-.logo .ant {
+.logo .bee-lines .antenna {
   fill: none;
-  stroke: var(--bee-line);
+  stroke: #d2921b;
   stroke-width: 26;
+}
+/* Tilla ustidan har bir necha soniyada nur yugurib o'tadi, uchqunlar navbat bilan yonadi. */
+.logo .shine {
+  transform: translateX(-260px) skewX(-24deg);
+  animation: shine 3.6s ease-in-out infinite;
+}
+@keyframes shine {
+  0%,
+  35% {
+    transform: translateX(-260px) skewX(-24deg);
+  }
+  80%,
+  100% {
+    transform: translateX(1240px) skewX(-24deg);
+  }
+}
+.logo .sparkles path {
+  fill: #fff;
+  opacity: 0;
+  animation: sparkle 3.6s ease-in-out infinite;
+}
+.logo .sparkles g:nth-child(1) path {
+  animation-delay: 1.5s;
+}
+.logo .sparkles g:nth-child(2) path {
+  animation-delay: 2.1s;
+}
+.logo .sparkles g:nth-child(3) path {
+  animation-delay: 2.6s;
+}
+@keyframes sparkle {
+  0%,
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-30deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1) rotate(10deg);
+  }
 }
 .script {
   font: 400 27px/1.15 Lobster, cursive;
@@ -1743,6 +1769,26 @@ dd {
   gap: 12px;
 }
 
+.login {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 32px;
+}
+.login .empty-icon {
+  align-self: center;
+}
+.login h1,
+.login > p {
+  text-align: center;
+}
+.login .field input {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+}
+
 /* ---------- Boshqaruv ---------- */
 .setup {
   border: 2px solid var(--honey);
@@ -2029,6 +2075,9 @@ dd {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .logo .sparkles path {
+    opacity: 1;
+  }
   *,
   *::before,
   *::after {

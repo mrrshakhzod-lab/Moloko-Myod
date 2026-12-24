@@ -1,17 +1,20 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
+import { after } from 'next/server';
 import type { z } from 'zod';
 import type { Bootstrap } from '../shared/types.ts';
+import { loginAdmin, setAdminCode } from './admin-access.ts';
 import { handleUpdate, setupBot } from './bot.ts';
 import { getSettings, listBanners, listCategories, listProducts, listPromos, listReviews } from './catalog.ts';
 import { db, transaction } from './db.ts';
 import { UserError } from './errors.ts';
+import { notifyAdminsJoined } from './notify.ts';
 import * as orders from './orders.ts';
 import { getStats } from './stats.ts';
 import { botToken } from './secrets.ts';
 import { botUsername, safeEqual, verifyInitData, webhookSecret, type TgUser } from './telegram.ts';
-import { createInvite, getMe, listAdmins, removeAdmin, touchUser } from './users.ts';
+import { getMe, listAdmins, removeAdmin, touchUser } from './users.ts';
 import * as v from './validate.ts';
 
 type Env = { Variables: { user: TgUser; isAdmin: boolean } };
@@ -110,9 +113,12 @@ api.post('/bot', async (c) => {
 });
 
 api.post('/setup', async (c) => {
-  const code = process.env.ADMIN_CODE;
-  if (!code || !safeEqual(c.req.header('x-setup-code') ?? '', code)) return c.body(null, 401);
-  return c.json(await setupBot(c.req.header('x-bot-token')?.trim()));
+  const secret = process.env.SETUP_SECRET;
+  if (!secret || !safeEqual(c.req.header('x-setup-secret') ?? '', secret)) return c.body(null, 401);
+  const adminCode = c.req.header('x-admin-code');
+  if (adminCode) await setAdminCode(adminCode);
+  const bot = await setupBot(c.req.header('x-bot-token')?.trim());
+  return c.json({ ...bot, admins: (await listAdmins()).length });
 });
 
 /* ---------- Mijoz (Telegram imzosi shart) ---------- */
@@ -184,6 +190,13 @@ auth.post('/reviews', async (c) => {
     [c.get('user').id, r.productId, r.rating, r.text],
   );
   if (!rowCount) throw new UserError('Faqat sotib olgan mahsulotingizni baholay olasiz', 403);
+  return c.json({ ok: true });
+});
+
+auth.post('/admin-login', async (c) => {
+  const user = c.get('user');
+  await loginAdmin(user, (await body(c, v.codeSchema)).code);
+  after(() => notifyAdminsJoined(user));
   return c.json({ ok: true });
 });
 
@@ -335,12 +348,13 @@ admin.delete('/reviews/:id', async (c) => {
 });
 
 admin.get('/admins', async (c) => c.json(await listAdmins()));
-admin.post('/admins/invite', async (c) => {
-  const token = await createInvite(c.get('user').id);
-  return c.json({ link: `https://t.me/${await botUsername()}?start=admin_${token}` });
+admin.put('/code', async (c) => {
+  const { code, removeOthers } = await body(c, v.newCodeSchema);
+  await setAdminCode(code, removeOthers ? c.get('user').id : undefined);
+  return c.json({ ok: true });
 });
 admin.delete('/admins/:id', async (c) => {
-  await removeAdmin(idParam(c), c.get('user').id);
+  await removeAdmin(idParam(c));
   return c.json({ ok: true });
 });
 

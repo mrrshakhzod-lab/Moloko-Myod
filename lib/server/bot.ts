@@ -6,7 +6,7 @@ import { UserError } from './errors.ts';
 import { adminSetPayment, adminSetStatus } from './orders.ts';
 import { saveBotToken } from './secrets.ts';
 import { appUrl, esc, forgetUsername, tg, webhookSecret, type TgUser } from './telegram.ts';
-import { claimAdmin, touchUser } from './users.ts';
+import { touchUser } from './users.ts';
 
 interface Update {
   message?: {
@@ -32,17 +32,14 @@ export async function handleUpdate(u: Update): Promise<void> {
     return;
   }
 
-  const claim = m.text?.match(/^\/start admin_([\w-]+)$/);
-  if (claim) {
-    const ok = await claimAdmin(m.from, claim[1]);
+  if (m.text?.trim() === '/admin') {
+    const { isAdmin } = await touchUser(m.from);
     await tg('sendMessage', {
       chat_id: m.chat.id,
-      text: ok
-        ? '✅ Siz endi adminsiz. Yangi buyurtmalar shu yerga keladi. Menyu, narxlar va kafe maʼlumotlarini panelda kiriting.'
-        : 'Bu havola eskirgan yoki allaqachon ishlatilgan.',
-      reply_markup: ok
-        ? { inline_keyboard: [[{ text: '⚙️ Admin panel', web_app: { url: `${appUrl()}/?admin=home` } }]] }
-        : undefined,
+      text: isAdmin ? 'Boshqaruv paneli:' : '🔐 Boshqaruv paneliga kirish uchun tugmani bosing va admin kodini kiriting.',
+      reply_markup: {
+        inline_keyboard: [[{ text: isAdmin ? '⚙️ Admin panel' : '🔐 Kodni kiritish', web_app: { url: `${appUrl()}/?admin=home` } }]],
+      },
     });
     return;
   }

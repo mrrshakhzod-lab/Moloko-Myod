@@ -336,7 +336,7 @@ function More() {
     { page: { name: 'admin-banners' }, icon: <Images size={22} />, title: 'Aksiyalar', text: 'Bosh sahifadagi eʼlonlar' },
     { page: { name: 'admin-promos' }, icon: <TicketPercent size={22} />, title: 'Promokodlar', text: 'Chegirma kodlari' },
     { page: { name: 'admin-reviews' }, icon: <MessageSquareText size={22} />, title: 'Baho va sharhlar', text: 'Mijozlar fikri' },
-    { page: { name: 'admin-team' }, icon: <Users size={22} />, title: 'Adminlar', text: 'Xodimlarga panelni ochish' },
+    { page: { name: 'admin-team' }, icon: <Users size={22} />, title: 'Adminlar', text: 'Kirish kodi va xodimlar' },
   ];
   return (
     <ul className="more-list">

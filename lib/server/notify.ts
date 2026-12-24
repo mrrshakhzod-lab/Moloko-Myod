@@ -167,3 +167,16 @@ export async function notifyCustomer(o: Order, about: 'status' | 'payment'): Pro
     }),
   );
 }
+
+/** Kimdir kod bilan kirsa, qolgan adminlar darhol biladi. */
+export async function notifyAdminsJoined(user: { id: number; first_name?: string; username?: string }): Promise<void> {
+  const others = (await adminIds()).filter((id) => id !== user.id);
+  const who = `${esc(user.first_name ?? 'Ismsiz')}${user.username ? ` (@${esc(user.username)})` : ''}`;
+  await each(others, (chat) =>
+    tg('sendMessage', {
+      chat_id: chat,
+      parse_mode: 'HTML',
+      text: `🔐 <b>${who}</b> kod bilan boshqaruv paneliga kirdi.\n\nTanimasangiz, panelda «Yana → Adminlar» boʻlimidan chiqarib yuboring va kodni oʻzgartiring.`,
+    }),
+  );
+}

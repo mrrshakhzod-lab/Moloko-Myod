@@ -1,11 +1,11 @@
 'use client';
 
-import { ArrowDown, ArrowUp, MapPin, MessageCircle, Pencil, Phone, Plus, Share2, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, KeyRound, LogOut, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { dateTime, dayMonth, km, money, prettyCard, prettyPhone } from '@/lib/shared/format';
 import { actionLabel, deliveryFee, nextStatus } from '@/lib/shared/pricing';
 import type { Banner, Category, Order, OrderStatus, Product, Promo, Review, Settings } from '@/lib/shared/types';
-import { api } from '@/lib/client/api';
+import { api, message } from '@/lib/client/api';
 import { useShop, type Page } from '@/lib/client/store';
 import { confirmDialog, haptic, openExternal, tg } from '@/lib/client/tg';
 import { MapPicker, MapPreview } from '../MapView';
@@ -18,6 +18,8 @@ import type { Catalog } from './AdminTab';
 
 export function AdminPage({ page }: { page: Page }) {
   switch (page.name) {
+    case 'admin-login':
+      return <AdminLogin />;
     case 'admin-order':
       return <AdminOrder id={page.id} />;
     case 'admin-product':
@@ -635,24 +637,85 @@ function Reviews() {
 
 /* ---------- Adminlar ---------- */
 
+export function AdminLogin() {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function enter() {
+    setBusy(true);
+    setError('');
+    try {
+      await api.post('/admin-login', { code });
+      await refreshShop();
+      haptic.ok();
+      useShop.getState().setTab('admin');
+      useShop.getState().notify('Xush kelibsiz!');
+    } catch (e) {
+      haptic.error();
+      setError(message(e));
+      setBusy(false);
+    }
+  }
+  return (
+    <form
+      className="login"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (code.trim() && !busy) void enter();
+      }}
+    >
+      <div className="empty-icon">
+        <KeyRound size={34} />
+      </div>
+      <h1>Boshqaruv paneli</h1>
+      <p className="muted">Kodni bir marta kiritasiz, keyin panel shu Telegram akkauntda ochiq turadi.</p>
+      <Field
+        label="Admin kodi"
+        value={code}
+        error={error}
+        autoFocus
+        autoCapitalize="characters"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="go"
+        maxLength={100}
+        onChange={(e) => {
+          setCode(e.target.value);
+          setError('');
+        }}
+      />
+      <Button onClick={enter} busy={busy} disabled={!code.trim()}>
+        Kirish
+      </Button>
+    </form>
+  );
+}
+
 function Team() {
   const { data, error, reload } = useLoad<{ id: number; firstName: string; username: string | null }[]>('/admin/admins');
   const me = useShop((s) => s.data!.me!.id);
   const { busy, run } = useAction();
-  async function invite() {
+  const [edit, setEdit] = useState<{ code: string; removeOthers: boolean } | null>(null);
+  async function saveCode() {
+    const ok = await run(async () => {
+      await api.put('/admin/code', edit);
+      await reload();
+    }, 'Yangi kod saqlandi');
+    if (ok) setEdit(null);
+  }
+  async function leave() {
+    if (!(await confirmDialog('Paneldan chiqasizmi? Yangi buyurtmalar sizga kelmaydi. Qayta kirish uchun kod kerak boʻladi.'))) return;
     await run(async () => {
-      const { link } = await api.post<{ link: string }>('/admin/admins/invite');
-      const text = 'Moloko Myod boshqaruv paneliga taklif. Havolani ochib, Start tugmasini bosing:';
-      const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
-      if (tg()) tg()!.openTelegramLink(share);
-      else openExternal(share);
+      await api.del(`/admin/admins/${me}`);
+      useShop.getState().setTab('menu');
+      await refreshShop();
     });
   }
   if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
   return (
     <>
       <Head title="Adminlar" />
-      <p className="muted">Adminlarga yangi buyurtmalar keladi va panel ochiladi.</p>
+      <p className="muted">Yangi buyurtmalar shu odamlarga keladi.</p>
       <ul className="rows">
         {data.map((a) => (
           <li key={a.id}>
@@ -669,7 +732,7 @@ function Team() {
                 className="icon-btn"
                 aria-label={`${a.firstName}: adminlikdan olish`}
                 onClick={async () => {
-                  if (!(await confirmDialog(`${a.firstName} adminlikdan olinsinmi?`))) return;
+                  if (!(await confirmDialog(`${a.firstName} chiqarib yuborilsinmi? U kodni bilsa, qayta kira oladi, shuning uchun keyin kodni ham oʻzgartiring.`))) return;
                   await run(async () => {
                     await api.del(`/admin/admins/${a.id}`);
                     await reload();
@@ -682,12 +745,44 @@ function Team() {
           </li>
         ))}
       </ul>
-      <p className="muted small">Taklif havolasi bir kishi uchun va 24 soat ishlaydi.</p>
-      <ActionBar>
-        <Button icon={<Share2 size={20} />} onClick={invite} busy={busy}>
-          Admin taklif qilish
+      <section className="panel">
+        <strong>Yangi admin qoʻshish</strong>
+        <p className="muted">
+          Xodim botga <b>/admin</b> deb yozadi va admin kodini kiritadi. Kodni faqat ishongan odamingizga ayting.
+        </p>
+      </section>
+      <div className="stack">
+        <Button icon={<KeyRound size={18} />} onClick={() => setEdit({ code: '', removeOthers: false })}>
+          Kodni oʻzgartirish
         </Button>
-      </ActionBar>
+        <Button kind="danger" icon={<LogOut size={18} />} onClick={leave} disabled={busy}>
+          Paneldan chiqish
+        </Button>
+      </div>
+      {edit && (
+        <Sheet title="Yangi admin kodi" onClose={() => setEdit(null)}>
+          <Field
+            label="Yangi kod"
+            placeholder="Masalan: ASAL-7K4Q-92"
+            hint="Kamida 8 ta belgi, harf va raqam aralash. Yozib qoʻying: kod keyin hech qayerda koʻrsatilmaydi."
+            value={edit.code}
+            maxLength={64}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(e) => setEdit({ ...edit, code: e.target.value })}
+          />
+          <Toggle
+            label="Boshqa adminlarni chiqarish"
+            hint="Botni yangi egasiga topshirganda yoqing"
+            checked={edit.removeOthers}
+            onChange={(removeOthers) => setEdit({ ...edit, removeOthers })}
+          />
+          <Button onClick={saveCode} busy={busy} disabled={edit.code.replace(/[\s-]/g, '').length < 8}>
+            Saqlash
+          </Button>
+        </Sheet>
+      )}
     </>
   );
 }

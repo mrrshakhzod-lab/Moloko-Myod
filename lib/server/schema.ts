@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { seed } from './seed.ts';
 
-const VERSION = 2;
+const VERSION = 3;
 
 const DDL = `
 CREATE TABLE settings (
@@ -161,6 +161,15 @@ export async function migrate(pool: pg.Pool): Promise<void> {
     }
     if (current < 2) {
       await client.query('CREATE TABLE secrets (name text PRIMARY KEY, value bytea NOT NULL)');
+    }
+    if (current < 3) {
+      // Adminlik endi faqat kod bilan. Eski havola orqali kirganlar ham kodni kiritishi kerak.
+      await client.query('DROP TABLE admin_invites');
+      await client.query('UPDATE users SET is_admin = false');
+      await client.query(
+        `CREATE TABLE admin_attempts (id serial PRIMARY KEY, user_id bigint NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
+      );
+      await client.query('CREATE INDEX admin_attempts_at_idx ON admin_attempts (at)');
     }
     if (current < VERSION) {
       await client.query('INSERT INTO schema_version VALUES ($1)', [VERSION]);

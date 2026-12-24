@@ -9,6 +9,7 @@ export type Page =
   | { name: 'cart' }
   | { name: 'checkout' }
   | { name: 'order'; id: number; justPlaced?: boolean }
+  | { name: 'admin-login' }
   | { name: 'admin-order'; id: number }
   | { name: 'admin-product'; id: number | null }
   | { name: 'admin-categories' }

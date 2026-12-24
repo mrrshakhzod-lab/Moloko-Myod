@@ -1,7 +1,7 @@
 // Mijoz va admin yo'lini haqiqiy brauzerda bosib chiqadi. API testdan keyin ishga tushiriladi.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { bot, client, phone } from './helpers.mjs';
+import { client, phone } from './helpers.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = process.env.SHOTS ?? '.local/shots';
@@ -13,9 +13,6 @@ const noOverflow = async (page, where) => {
   const w = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, ...[...document.querySelectorAll('.page:not([hidden])')].flatMap((p) => [p.scrollWidth, p.clientWidth])]);
   for (let i = 0; i < w.length; i += 2) assert.ok(w[i] <= w[i + 1], `${where}: yonga chiqib ketgan ${w}`);
 };
-
-// Admin huquqini mavjud admin taklifi bilan olamiz (yoki toza bazada birinchi kod bilan).
-await bot({ message: { chat: { id: adminUser.id, type: 'private' }, from: adminUser, text: `/start ${process.env.INVITE ?? 'admin_local-admin'}` } });
 
 async function buyerFlow() {
   const { page, errors } = await phone(browser, buyer);
@@ -76,6 +73,13 @@ async function buyerFlow() {
 
 async function adminFlow() {
   const { page, errors } = await phone(browser, adminUser, { path: '/?admin=home' });
+  await page.getByLabel('Admin kodi').fill('XATO-KOD-1');
+  await page.getByRole('button', { name: 'Kirish' }).click();
+  await page.waitForSelector('text=Yana 4 ta urinish qoldi');
+  await noOverflow(page, 'kod oynasi');
+  await shot(page, '19-kod');
+  await page.getByLabel('Admin kodi').fill('asal-7k4q-92');
+  await page.keyboard.press('Enter');
   await page.waitForSelector('.view .title');
   await page.waitForTimeout(700);
   await shot(page, '20-admin-buyurtma');
@@ -105,6 +109,16 @@ async function adminFlow() {
   await page.getByRole('button', { name: /Promokod qoʻshish/ }).click();
   await page.waitForTimeout(400);
   await shot(page, '25-promokod');
+  await page.getByRole('button', { name: 'Yopish' }).click();
+  await page.getByRole('button', { name: 'Orqaga' }).click();
+  await page.getByRole('button', { name: /Adminlar/ }).click();
+  await page.waitForSelector('text=Shahzod (siz)');
+  await page.waitForTimeout(400);
+  await noOverflow(page, 'adminlar');
+  await shot(page, '28-adminlar');
+  await page.getByRole('button', { name: 'Kodni oʻzgartirish' }).click();
+  await page.waitForTimeout(400);
+  await shot(page, '29-yangi-kod');
   await page.getByRole('button', { name: 'Yopish' }).click();
   await page.getByRole('button', { name: 'Orqaga' }).click();
   await page.getByRole('button', { name: /Kafe maʼlumotlari/ }).first().click();
