@@ -1,0 +1,810 @@
+'use client';
+
+import { ArrowDown, ArrowUp, MapPin, MessageCircle, Pencil, Phone, Plus, Share2, Trash2 } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { dateTime, dayMonth, km, money, prettyCard, prettyPhone } from '@/lib/shared/format';
+import { actionLabel, deliveryFee, nextStatus } from '@/lib/shared/pricing';
+import type { Banner, Category, Order, OrderStatus, Product, Promo, Review, Settings } from '@/lib/shared/types';
+import { api } from '@/lib/client/api';
+import { useShop, type Page } from '@/lib/client/store';
+import { confirmDialog, haptic, openExternal, tg } from '@/lib/client/tg';
+import { MapPicker, MapPreview } from '../MapView';
+import { OrderSummary, Timeline } from '../Orders';
+import { ReviewItem } from '../ProductPage';
+import {
+  ActionBar, Button, Empty, Field, ImageField, Loading, LoadError, NumberField, Segmented, Sheet, TextArea, Toggle, useLoad,
+} from '../ui';
+import type { Catalog } from './AdminTab';
+
+export function AdminPage({ page }: { page: Page }) {
+  switch (page.name) {
+    case 'admin-order':
+      return <AdminOrder id={page.id} />;
+    case 'admin-product':
+      return <ProductForm id={page.id} />;
+    case 'admin-categories':
+      return <Categories />;
+    case 'admin-banners':
+      return <Banners />;
+    case 'admin-promos':
+      return <Promos />;
+    case 'admin-reviews':
+      return <Reviews />;
+    case 'admin-settings':
+      return <SettingsForm />;
+    case 'admin-team':
+      return <Team />;
+    default:
+      return null;
+  }
+}
+
+/** Amalni bajaradi: band holati, xato xabari va muvaffaqiyat xabari bitta joyda. */
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  async function run(fn: () => Promise<unknown>, done?: string): Promise<boolean> {
+    const { fail, notify } = useShop.getState();
+    setBusy(true);
+    try {
+      await fn();
+      haptic.ok();
+      if (done) notify(done);
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, run };
+}
+
+const refreshShop = () => useShop.getState().load();
+
+function Head({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <h1>{title}</h1>
+      {children}
+    </div>
+  );
+}
+
+/* ---------- Buyurtma ---------- */
+
+function Receipt({ id }: { id: number }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let made: string | undefined;
+    let gone = false;
+    api.blob(`/admin/orders/${id}/receipt`).then(
+      (b) => {
+        if (gone) return;
+        made = URL.createObjectURL(b);
+        setUrl(made);
+      },
+      () => setFailed(true),
+    );
+    return () => {
+      gone = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [id]);
+  if (failed) return <p className="muted">Chek rasmini ochib boʻlmadi.</p>;
+  return url ? <img className="receipt" src={url} alt="Toʻlov cheki" /> : <div className="skeleton" />;
+}
+
+function AdminOrder({ id }: { id: number }) {
+  const { data: o, setData, error, reload } = useLoad<Order>(`/admin/orders/${id}`, 15_000);
+  const { busy, run } = useAction();
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
+  if (!o) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
+  const next = nextStatus(o.status, o.type);
+  const move = (to: OrderStatus, why = '') =>
+    run(async () => setData(await api.post<Order>(`/admin/orders/${id}/status`, { from: o.status, to, reason: why }))).then(
+      (ok) => {
+        if (!ok) void reload();
+        return ok;
+      },
+    );
+  const pay = (to: 'paid' | 'rejected') =>
+    run(async () => setData(await api.post<Order>(`/admin/orders/${id}/payment/${to}`)), to === 'paid' ? 'Toʻlov tasdiqlandi' : 'Mijozga xabar berildi');
+  return (
+    <>
+      <Head title={`Buyurtma №${o.id}`}>
+        <span className="muted">{dateTime(o.createdAt)}</span>
+      </Head>
+      <Timeline order={o} />
+      <section className="panel person">
+        <p>
+          <strong>{o.customerName}</strong>
+          <span className="muted">{prettyPhone(o.phone)}</span>
+        </p>
+        <a className="icon-btn" href={`tel:${o.phone}`} aria-label="Qoʻngʻiroq qilish">
+          <Phone size={20} />
+        </a>
+        {o.username && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Telegramda yozish"
+            onClick={() => (tg() ? tg()!.openTelegramLink(`https://t.me/${o.username}`) : openExternal(`https://t.me/${o.username}`))}
+          >
+            <MessageCircle size={20} />
+          </button>
+        )}
+      </section>
+      {o.type === 'delivery' ? (
+        <section className="panel person">
+          <p>
+            <strong>{o.address}</strong>
+            <span className="muted">{[o.details, `≈ ${km(o.distanceKm ?? 0)}`].filter(Boolean).join(', ')}</span>
+          </p>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Xaritada ochish"
+            onClick={() => openExternal(`https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}`)}
+          >
+            <MapPin size={20} />
+          </button>
+        </section>
+      ) : (
+        <section className="panel">
+          <strong>Oʻzi olib ketadi</strong>
+        </section>
+      )}
+      {o.comment && (
+        <section className="panel">
+          <span className="muted">Izoh</span>
+          <p>{o.comment}</p>
+        </section>
+      )}
+      <section className="panel">
+        <strong>{o.paymentMethod === 'cash' ? 'Naqd pul' : 'Kartaga oʻtkazma'}</strong>
+        <p className="muted">
+          {o.paymentMethod === 'cash'
+            ? o.changeFrom
+              ? `${money(o.changeFrom)}dan qaytim: ${money(o.changeFrom - o.total)}`
+              : 'Qaytim soʻralmagan'
+            : { unpaid: 'Mijoz hali chek yubormagan', receipt: 'Chekni tekshiring', paid: 'Toʻlov tasdiqlangan', rejected: 'Chek rad etilgan, yangisi kutilmoqda' }[o.paymentStatus]}
+        </p>
+        {o.hasReceipt && <Receipt key={o.paymentStatus} id={o.id} />}
+        {o.paymentMethod === 'card' && o.status !== 'cancelled' && o.paymentStatus !== 'paid' && (
+          <div className="stack-row">
+            <Button small busy={busy} onClick={() => pay('paid')}>
+              Pul tushdi
+            </Button>
+            {o.paymentStatus === 'receipt' && (
+              <Button small kind="danger" busy={busy} onClick={() => pay('rejected')}>
+                Chek notoʻgʻri
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+      <OrderSummary order={o} />
+      {next && (
+        <ActionBar>
+          <Button kind="danger" onClick={() => setRejecting(true)} disabled={busy}>
+            {o.status === 'new' ? 'Rad etish' : 'Bekor qilish'}
+          </Button>
+          <Button busy={busy} onClick={() => move(next)}>
+            {actionLabel(next, o.type)}
+          </Button>
+        </ActionBar>
+      )}
+      {rejecting && (
+        <Sheet title="Buyurtmani bekor qilish" onClose={() => setRejecting(false)}>
+          <Field
+            label="Sababi (mijozga koʻrinadi)"
+            placeholder="Masalan: tort tugab qoldi"
+            value={reason}
+            maxLength={200}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <Button kind="danger" busy={busy} onClick={async () => (await move('cancelled', reason)) && setRejecting(false)}>
+            Buyurtmani bekor qilish
+          </Button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/* ---------- Shirinlik ---------- */
+
+function ProductForm({ id }: { id: number | null }) {
+  const { data, error, reload } = useLoad<Catalog>('/admin/catalog');
+  if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
+  const product = id === null ? null : data.products.find((p) => p.id === id);
+  if (product === undefined) return <p className="page-note">Bu shirinlik oʻchirilgan.</p>;
+  if (!data.categories.length) return <NoCategories />;
+  return <ProductEditor product={product} categories={data.categories} />;
+}
+
+function NoCategories() {
+  const { replace } = useShop.getState();
+  return (
+    <Empty
+      icon={<Plus size={34} />}
+      title="Avval boʻlim yarating"
+      text="Masalan: Tortlar. Shirinliklar boʻlimlar ichida turadi."
+      action={<Button onClick={() => replace([{ name: 'admin-categories' }])}>Boʻlim yaratish</Button>}
+    />
+  );
+}
+
+function ProductEditor({ product, categories }: { product: Product | null; categories: Category[] }) {
+  const back = useShop((s) => s.back);
+  const { busy, run } = useAction();
+  const [f, setF] = useState({
+    categoryId: product?.categoryId ?? categories[0].id,
+    name: product?.name ?? '',
+    description: product?.description ?? '',
+    price: (product?.price ?? null) as number | null,
+    oldPrice: product?.oldPrice ?? null,
+    unit: product?.unit ?? '',
+    image: product?.image ?? null,
+    available: product?.available ?? true,
+    popular: product?.popular ?? false,
+  });
+  const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  async function save() {
+    const data = { ...f, price: f.price ?? 0 };
+    const ok = await run(async () => {
+      await (product ? api.put(`/admin/products/${product.id}`, data) : api.post('/admin/products', data));
+      await refreshShop();
+    }, 'Saqlandi');
+    if (ok) back();
+  }
+  async function remove() {
+    if (!(await confirmDialog(`«${product!.name}» oʻchirilsinmi?`))) return;
+    const ok = await run(async () => {
+      await api.del(`/admin/products/${product!.id}`);
+      await refreshShop();
+    }, 'Oʻchirildi');
+    if (ok) back();
+  }
+  return (
+    <>
+      <Head title={product ? 'Shirinlikni tahrirlash' : 'Yangi shirinlik'} />
+      <section className="block">
+        <ImageField label="Rasm" value={f.image} onChange={(image) => set({ image })} />
+        <Field label="Nomi" placeholder="Asalli tort" value={f.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} />
+        <div className="field">
+          <label htmlFor="category">Boʻlim</label>
+          <select id="category" value={f.categoryId} onChange={(e) => set({ categoryId: Number(e.target.value) })}>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="two">
+          <NumberField label="Narxi" value={f.price} placeholder="180 000" onChange={(price) => set({ price })} />
+          <Field label="Ogʻirligi yoki soni" placeholder="1 kg" value={f.unit} maxLength={20} onChange={(e) => set({ unit: e.target.value })} />
+        </div>
+        <NumberField
+          label="Eski narxi (chegirma boʻlsa)"
+          value={f.oldPrice}
+          placeholder="Boʻsh qoldiring"
+          hint={
+            f.oldPrice && f.price && f.oldPrice > f.price
+              ? `Mijozga −${Math.round((1 - f.price / f.oldPrice) * 100)}% belgisi koʻrinadi`
+              : 'Yangi narxdan katta boʻlishi kerak'
+          }
+          onChange={(oldPrice) => set({ oldPrice })}
+        />
+        <TextArea label="Tavsifi" placeholder="Tarkibi, taʼmi, kimlarga yoqadi" value={f.description} maxLength={600} onChange={(e) => set({ description: e.target.value })} />
+        <Toggle label="Sotuvda bor" checked={f.available} onChange={(available) => set({ available })} />
+        <Toggle label="«Ommabop» boʻlimida koʻrsatish" checked={f.popular} onChange={(popular) => set({ popular })} />
+        {product && (
+          <Button kind="danger" icon={<Trash2 size={18} />} onClick={remove} disabled={busy}>
+            Shirinlikni oʻchirish
+          </Button>
+        )}
+      </section>
+      <ActionBar>
+        <Button onClick={save} busy={busy} disabled={!f.name.trim() || !f.price}>
+          Saqlash
+        </Button>
+      </ActionBar>
+    </>
+  );
+}
+
+/* ---------- Bo'limlar ---------- */
+
+function Categories() {
+  const { data, setData, error, reload } = useLoad<Catalog>('/admin/catalog');
+  const { busy, run } = useAction();
+  const [edit, setEdit] = useState<{ id: number | null; name: string; active: boolean } | null>(null);
+  if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
+  const list = data.categories;
+  const after = async () => {
+    await reload();
+    await refreshShop();
+  };
+  async function move(i: number, by: number) {
+    const next = [...list];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    setData({ ...data!, categories: next });
+    await run(async () => {
+      await api.post('/admin/categories/order', { ids: next.map((c) => c.id) });
+      await refreshShop();
+    });
+  }
+  async function save() {
+    const body = { name: edit!.name, active: edit!.active };
+    const ok = await run(async () => {
+      await (edit!.id ? api.put(`/admin/categories/${edit!.id}`, body) : api.post('/admin/categories', body));
+      await after();
+    }, 'Saqlandi');
+    if (ok) setEdit(null);
+  }
+  async function remove() {
+    if (!(await confirmDialog(`«${edit!.name}» boʻlimi oʻchirilsinmi?`))) return;
+    const ok = await run(async () => {
+      await api.del(`/admin/categories/${edit!.id}`);
+      await after();
+    }, 'Oʻchirildi');
+    if (ok) setEdit(null);
+  }
+  return (
+    <>
+      <Head title="Boʻlimlar" />
+      <ul className="rows">
+        {list.map((c, i) => (
+          <li key={c.id}>
+            <span>
+              <strong>{c.name}</strong>
+              <span className="muted">
+                {data.products.filter((p) => p.categoryId === c.id).length} ta shirinlik{!c.active && ', yashirin'}
+              </span>
+            </span>
+            <button type="button" className="icon-btn" disabled={i === 0 || busy} onClick={() => move(i, -1)} aria-label={`${c.name}: yuqoriga`}>
+              <ArrowUp size={18} />
+            </button>
+            <button type="button" className="icon-btn" disabled={i === list.length - 1 || busy} onClick={() => move(i, 1)} aria-label={`${c.name}: pastga`}>
+              <ArrowDown size={18} />
+            </button>
+            <button type="button" className="icon-btn" onClick={() => setEdit({ id: c.id, name: c.name, active: c.active })} aria-label={`${c.name}: tahrirlash`}>
+              <Pencil size={18} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ActionBar>
+        <Button icon={<Plus size={20} />} onClick={() => setEdit({ id: null, name: '', active: true })}>
+          Boʻlim qoʻshish
+        </Button>
+      </ActionBar>
+      {edit && (
+        <Sheet title={edit.id ? 'Boʻlimni tahrirlash' : 'Yangi boʻlim'} onClose={() => setEdit(null)}>
+          <Field label="Nomi" placeholder="Tortlar" value={edit.name} maxLength={40} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+          <Toggle label="Mijozlarga koʻrinsin" checked={edit.active} onChange={(active) => setEdit({ ...edit, active })} />
+          <Button onClick={save} busy={busy} disabled={!edit.name.trim()}>
+            Saqlash
+          </Button>
+          {edit.id && (
+            <Button kind="danger" onClick={remove} disabled={busy}>
+              Boʻlimni oʻchirish
+            </Button>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/* ---------- Aksiyalar ---------- */
+
+type BannerDraft = Omit<Banner, 'id'> & { id: number | null };
+
+function Banners() {
+  const { data, error, reload } = useLoad<Catalog>('/admin/catalog');
+  const { busy, run } = useAction();
+  const [edit, setEdit] = useState<BannerDraft | null>(null);
+  if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
+  const after = async () => {
+    await reload();
+    await refreshShop();
+  };
+  async function save() {
+    const { id, ...body } = edit!;
+    const ok = await run(async () => {
+      await (id ? api.put(`/admin/banners/${id}`, body) : api.post('/admin/banners', body));
+      await after();
+    }, 'Saqlandi');
+    if (ok) setEdit(null);
+  }
+  async function remove() {
+    if (!(await confirmDialog('Aksiya oʻchirilsinmi?'))) return;
+    const ok = await run(async () => {
+      await api.del(`/admin/banners/${edit!.id}`);
+      await after();
+    }, 'Oʻchirildi');
+    if (ok) setEdit(null);
+  }
+  return (
+    <>
+      <Head title="Aksiyalar" />
+      <p className="muted">Bosh sahifaning tepasida koʻrinadigan eʼlonlar.</p>
+      <ul className="rows">
+        {data.banners.map((b) => (
+          <li key={b.id}>
+            {b.image && (
+              <span className="thumb">
+                <img src={b.image} alt="" />
+              </span>
+            )}
+            <span>
+              <strong>{b.title}</strong>
+              <span className="muted">{b.active ? b.text : 'Yashirin'}</span>
+            </span>
+            <button type="button" className="icon-btn" onClick={() => setEdit(b)} aria-label={`${b.title}: tahrirlash`}>
+              <Pencil size={18} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ActionBar>
+        <Button icon={<Plus size={20} />} onClick={() => setEdit({ id: null, title: '', text: '', image: null, promoCode: null, active: true })}>
+          Aksiya qoʻshish
+        </Button>
+      </ActionBar>
+      {edit && (
+        <Sheet title={edit.id ? 'Aksiyani tahrirlash' : 'Yangi aksiya'} onClose={() => setEdit(null)}>
+          <Field label="Sarlavha" placeholder="Dam olish kunlari −15%" value={edit.title} maxLength={60} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
+          <Field label="Izoh" placeholder="Barcha tortlarga" value={edit.text} maxLength={120} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
+          <div className="field">
+            <label htmlFor="banner-promo">Promokod tugmasi</label>
+            <select id="banner-promo" value={edit.promoCode ?? ''} onChange={(e) => setEdit({ ...edit, promoCode: e.target.value || null })}>
+              <option value="">Yoʻq</option>
+              {data.promos.map((p) => (
+                <option key={p.id} value={p.code}>
+                  {p.code}
+                </option>
+              ))}
+            </select>
+          </div>
+          <ImageField label="Rasm" value={edit.image} onChange={(image) => setEdit((x) => x && { ...x, image })} />
+          <Toggle label="Mijozlarga koʻrinsin" checked={edit.active} onChange={(active) => setEdit({ ...edit, active })} />
+          <Button onClick={save} busy={busy} disabled={!edit.title.trim()}>
+            Saqlash
+          </Button>
+          {edit.id && (
+            <Button kind="danger" onClick={remove} disabled={busy}>
+              Aksiyani oʻchirish
+            </Button>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/* ---------- Promokodlar ---------- */
+
+interface PromoDraft {
+  id: number | null;
+  code: string;
+  kind: 'percent' | 'fixed';
+  value: number | null;
+  minTotal: number | null;
+  maxUses: number | null;
+  oncePerUser: boolean;
+  until: string; // YYYY-MM-DD, shu kun oxirigacha
+  active: boolean;
+}
+
+const tashkentDay = (iso: string) => new Date(new Date(iso).getTime() + 5 * 3600_000).toISOString().slice(0, 10);
+
+function Promos() {
+  const { data, error, reload } = useLoad<Catalog>('/admin/catalog');
+  const { busy, run } = useAction();
+  const [edit, setEdit] = useState<PromoDraft | null>(null);
+  if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
+  const describe = (p: Promo) =>
+    [
+      p.kind === 'percent' ? `−${p.value}%` : `−${money(p.value)}`,
+      p.minTotal ? `${money(p.minTotal)}dan` : '',
+      `${p.usedCount}${p.maxUses ? `/${p.maxUses}` : ''} marta ishlatilgan`,
+      p.expiresAt ? `${dayMonth(tashkentDay(p.expiresAt))} gacha` : '',
+      p.active ? '' : 'oʻchiq',
+    ]
+      .filter(Boolean)
+      .join(', ');
+  async function save() {
+    const { id, until, ...rest } = edit!;
+    const body = {
+      ...rest,
+      value: rest.value ?? 0,
+      minTotal: rest.minTotal ?? 0,
+      maxUses: rest.maxUses || null,
+      expiresAt: until ? new Date(`${until}T23:59:59+05:00`).toISOString() : null,
+    };
+    const ok = await run(async () => {
+      await (id ? api.put(`/admin/promos/${id}`, body) : api.post('/admin/promos', body));
+      await reload();
+    }, 'Saqlandi');
+    if (ok) setEdit(null);
+  }
+  async function remove() {
+    if (!(await confirmDialog(`«${edit!.code}» promokodi oʻchirilsinmi?`))) return;
+    const ok = await run(async () => {
+      await api.del(`/admin/promos/${edit!.id}`);
+      await reload();
+    }, 'Oʻchirildi');
+    if (ok) setEdit(null);
+  }
+  return (
+    <>
+      <Head title="Promokodlar" />
+      {!data.promos.length && <Empty icon={<Plus size={34} />} title="Promokod yoʻq" text="Mijozlarga chegirma berish uchun birinchi kodni yarating." />}
+      <ul className="rows">
+        {data.promos.map((p) => (
+          <li key={p.id}>
+            <span>
+              <strong>{p.code}</strong>
+              <span className="muted">{describe(p)}</span>
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`${p.code}: tahrirlash`}
+              onClick={() => setEdit({ ...p, minTotal: p.minTotal || null, until: p.expiresAt ? tashkentDay(p.expiresAt) : '' })}
+            >
+              <Pencil size={18} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ActionBar>
+        <Button
+          icon={<Plus size={20} />}
+          onClick={() => setEdit({ id: null, code: '', kind: 'percent', value: null, minTotal: null, maxUses: null, oncePerUser: true, until: '', active: true })}
+        >
+          Promokod qoʻshish
+        </Button>
+      </ActionBar>
+      {edit && (
+        <Sheet title={edit.id ? 'Promokodni tahrirlash' : 'Yangi promokod'} onClose={() => setEdit(null)}>
+          <Field label="Kod" placeholder="BAYRAM20" value={edit.code} maxLength={30} autoCapitalize="characters" onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} />
+          <Segmented
+            label="Chegirma turi"
+            value={edit.kind}
+            onChange={(kind) => setEdit({ ...edit, kind })}
+            options={[
+              { value: 'percent', label: 'Foiz' },
+              { value: 'fixed', label: 'Soʻm' },
+            ]}
+          />
+          <NumberField label="Chegirma" suffix={edit.kind === 'percent' ? '%' : 'soʻm'} value={edit.value} onChange={(value) => setEdit((x) => x && { ...x, value })} />
+          <NumberField label="Eng kam buyurtma" value={edit.minTotal} placeholder="Cheklov yoʻq" onChange={(minTotal) => setEdit((x) => x && { ...x, minTotal })} />
+          <NumberField label="Necha marta ishlatish mumkin" suffix="marta" value={edit.maxUses} placeholder="Cheklov yoʻq" onChange={(maxUses) => setEdit((x) => x && { ...x, maxUses })} />
+          <Field label="Oxirgi kuni" type="date" value={edit.until} hint="Boʻsh qolsa, muddatsiz" onChange={(e) => setEdit({ ...edit, until: e.target.value })} />
+          <Toggle label="Har mijozga bir marta" checked={edit.oncePerUser} onChange={(oncePerUser) => setEdit({ ...edit, oncePerUser })} />
+          <Toggle label="Yoqilgan" checked={edit.active} onChange={(active) => setEdit({ ...edit, active })} />
+          <Button onClick={save} busy={busy} disabled={!edit.code || !edit.value}>
+            Saqlash
+          </Button>
+          {edit.id && (
+            <Button kind="danger" onClick={remove} disabled={busy}>
+              Promokodni oʻchirish
+            </Button>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/* ---------- Sharhlar ---------- */
+
+function Reviews() {
+  const { data, error, reload } = useLoad<Review[]>('/admin/reviews');
+  const { run } = useAction();
+  if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
+  return (
+    <>
+      <Head title="Baho va sharhlar" />
+      {!data.length && <Empty icon={<MessageCircle size={34} />} title="Hali sharh yoʻq" text="Mijozlar buyurtmani olgach baho qoldira oladi." />}
+      {data.map((r) => (
+        <ReviewItem
+          key={r.id}
+          review={r}
+          onDelete={async () => {
+            if (!(await confirmDialog('Sharh oʻchirilsinmi?'))) return;
+            await run(async () => {
+              await api.del(`/admin/reviews/${r.id}`);
+              await reload();
+              await refreshShop();
+            }, 'Oʻchirildi');
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+/* ---------- Adminlar ---------- */
+
+function Team() {
+  const { data, error, reload } = useLoad<{ id: number; firstName: string; username: string | null }[]>('/admin/admins');
+  const me = useShop((s) => s.data!.me!.id);
+  const { busy, run } = useAction();
+  async function invite() {
+    await run(async () => {
+      const { link } = await api.post<{ link: string }>('/admin/admins/invite');
+      const text = 'Moloko Myod boshqaruv paneliga taklif. Havolani ochib, Start tugmasini bosing:';
+      const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+      if (tg()) tg()!.openTelegramLink(share);
+      else openExternal(share);
+    });
+  }
+  if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
+  return (
+    <>
+      <Head title="Adminlar" />
+      <p className="muted">Adminlarga yangi buyurtmalar keladi va panel ochiladi.</p>
+      <ul className="rows">
+        {data.map((a) => (
+          <li key={a.id}>
+            <span>
+              <strong>
+                {a.firstName || 'Ismsiz'}
+                {a.id === me && ' (siz)'}
+              </strong>
+              {a.username && <span className="muted">@{a.username}</span>}
+            </span>
+            {a.id !== me && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`${a.firstName}: adminlikdan olish`}
+                onClick={async () => {
+                  if (!(await confirmDialog(`${a.firstName} adminlikdan olinsinmi?`))) return;
+                  await run(async () => {
+                    await api.del(`/admin/admins/${a.id}`);
+                    await reload();
+                  });
+                }}
+              >
+                <Trash2 size={18} />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Taklif havolasi bir kishi uchun va 24 soat ishlaydi.</p>
+      <ActionBar>
+        <Button icon={<Share2 size={20} />} onClick={invite} busy={busy}>
+          Admin taklif qilish
+        </Button>
+      </ActionBar>
+    </>
+  );
+}
+
+/* ---------- Kafe ma'lumotlari ---------- */
+
+function SettingsForm() {
+  const current = useShop((s) => s.data!.settings);
+  const back = useShop((s) => s.back);
+  const { busy, run } = useAction();
+  const [picking, setPicking] = useState(false);
+  const [draft, setDraft] = useState({ lat: current.lat, lng: current.lng });
+  const [f, setF] = useState<Settings>({
+    ...current,
+    // Namuna telefon mijozlarga ko'rinib qolmasin: admin albatta o'zinikini yozadi.
+    phone: current.configured ? prettyPhone(current.phone) : '',
+    cardNumber: prettyCard(current.cardNumber),
+  });
+  const set = (patch: Partial<Settings>) => setF((x) => ({ ...x, ...patch }));
+  if (picking) {
+    return (
+      <div className="picker-layer">
+        <MapPicker start={draft} autoLocate={!current.configured} onMove={setDraft}>
+          <p>
+            <strong>Kafe joylashuvi</strong>
+            <span className="muted">Belgini kafe eshigi ustiga qoʻying. Yetkazish masofasi shu yerdan hisoblanadi.</span>
+          </p>
+          <Button
+            onClick={() => {
+              set(draft);
+              setPicking(false);
+            }}
+          >
+            Shu joyni saqlash
+          </Button>
+          <Button kind="soft" onClick={() => setPicking(false)}>
+            Ortga
+          </Button>
+        </MapPicker>
+      </div>
+    );
+  }
+  async function save() {
+    const { configured: _, ...body } = f;
+    const ok = await run(async () => {
+      await api.put('/admin/settings', body);
+      await refreshShop();
+    }, 'Saqlandi');
+    if (ok) back();
+  }
+  const example = [2, 5, 10].filter((d) => d <= f.maxKm);
+  return (
+    <>
+      <Head title="Kafe maʼlumotlari" />
+      <section className="block">
+        <h2>Kafe</h2>
+        <Field label="Nomi" value={f.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} />
+        <Field label="Qisqa tavsif" value={f.about} maxLength={120} onChange={(e) => set({ about: e.target.value })} />
+        <Field label="Telefon" type="tel" placeholder="+998 90 123 45 67" value={f.phone} maxLength={20} onChange={(e) => set({ phone: e.target.value })} />
+        <Field label="Manzil" value={f.address} maxLength={200} onChange={(e) => set({ address: e.target.value })} />
+        <Field label="Moʻljal" value={f.landmark} maxLength={200} onChange={(e) => set({ landmark: e.target.value })} />
+        <button type="button" className="map-open" onClick={() => setPicking(true)} aria-label="Kafe joyini xaritada belgilash">
+          <MapPreview point={{ lat: f.lat, lng: f.lng }} />
+          <span className="row-between">
+            <span>Kafening xaritadagi joyi</span>
+            <b>Oʻzgartirish</b>
+          </span>
+        </button>
+      </section>
+      <section className="block">
+        <h2>Ish vaqti</h2>
+        <div className="two">
+          <Field label="Ochilish" type="time" value={f.openTime} onChange={(e) => set({ openTime: e.target.value })} />
+          <Field label="Yopilish" type="time" value={f.closeTime} onChange={(e) => set({ closeTime: e.target.value })} />
+        </div>
+        <NumberField label="Tayyorlash vaqti" suffix="daqiqa" value={f.prepMinutes} onChange={(v) => set({ prepMinutes: v ?? 0 })} />
+      </section>
+      <section className="block">
+        <h2>Yetkazish</h2>
+        <Toggle label="Yetkazib beramiz" checked={f.deliveryEnabled} onChange={(deliveryEnabled) => set({ deliveryEnabled })} />
+        <Toggle label="Oʻzi olib ketishi mumkin" checked={f.pickupEnabled} onChange={(pickupEnabled) => set({ pickupEnabled })} />
+        {f.deliveryEnabled && (
+          <>
+            <div className="two">
+              <NumberField label="Boshlangʻich masofa" suffix="km" decimal value={f.baseKm} onChange={(v) => set({ baseKm: v ?? 0 })} />
+              <NumberField label="Uning narxi" value={f.baseFee} onChange={(v) => set({ baseFee: v ?? 0 })} />
+            </div>
+            <div className="two">
+              <NumberField label="Keyingi har km" value={f.perKmFee} onChange={(v) => set({ perKmFee: v ?? 0 })} />
+              <NumberField label="Eng uzoq masofa" suffix="km" decimal value={f.maxKm} onChange={(v) => set({ maxKm: v ?? 0 })} />
+            </div>
+            {example.length > 0 && (
+              <p className="fee-example">
+                Mijozga chiqadi: {example.map((d) => `${km(d)}: ${money(deliveryFee(d, f))}`).join('; ')}
+              </p>
+            )}
+          </>
+        )}
+        <NumberField label="Eng kam buyurtma" value={f.minOrder || null} placeholder="Cheklov yoʻq" onChange={(v) => set({ minOrder: v ?? 0 })} />
+      </section>
+      <section className="block">
+        <h2>Karta orqali toʻlov</h2>
+        <Field
+          label="Karta raqami"
+          inputMode="numeric"
+          placeholder="8600 0000 0000 0000"
+          value={f.cardNumber}
+          hint="Boʻsh qolsa, mijozlar faqat naqd toʻlaydi"
+          onChange={(e) => set({ cardNumber: prettyCard(e.target.value.replace(/\D/g, '').slice(0, 16)) })}
+        />
+        <Field label="Karta egasi" placeholder="Ism familiya" value={f.cardOwner} maxLength={60} onChange={(e) => set({ cardOwner: e.target.value })} />
+      </section>
+      <ActionBar>
+        <Button onClick={save} busy={busy}>
+          Saqlash
+        </Button>
+      </ActionBar>
+    </>
+  );
+}

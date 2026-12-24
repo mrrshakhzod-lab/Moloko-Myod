@@ -1,0 +1,21 @@
+// Lokal sinov uchun soxta Telegram API: so'rovlarni yozib boradi, hech narsa internetga chiqmaydi.
+import { createServer } from 'node:http';
+
+const calls = [];
+let messageId = 100;
+createServer((req, res) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => {
+    res.setHeader('content-type', 'application/json');
+    if (req.url === '/calls') return res.end(JSON.stringify(calls));
+    const method = req.url.split('/').pop();
+    const raw = Buffer.concat(chunks).toString('latin1');
+    const json = (req.headers['content-type'] ?? '').includes('json');
+    const body = json ? JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') : { multipart: raw.length };
+    calls.push({ method, body });
+    const result =
+      method === 'getMe' ? { username: 'local_test_bot' } : method.startsWith('send') ? { message_id: ++messageId } : true;
+    res.end(JSON.stringify({ ok: true, result }));
+  });
+}).listen(Number(process.env.MOCK_PORT ?? 4010));
