@@ -47,7 +47,7 @@ const TILE =
 /** Haqiqiy Telegram skripti bilan telefon oynasi (xarita plitkalari soxta). */
 export async function phone(browser, user, { path = '/', scheme = 'light', width = 390, height = 844, version = '6.0' } = {}) {
   const ctx = await browser.newContext({
-    viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, colorScheme: scheme,
+    viewport: { width, height }, deviceScaleFactor: Number(process.env.SCALE ?? 1), hasTouch: true, colorScheme: scheme,
     geolocation: { latitude: 41.325, longitude: 69.255 }, permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
   });
   const page = await ctx.newPage();
@@ -56,7 +56,7 @@ export async function phone(browser, user, { path = '/', scheme = 'light', width
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
   await page.route('https://telegram.org/**', (r) => r.fulfill({ contentType: 'text/javascript', body: SDK }));
-  await page.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: TILE }));
+  if (!process.env.REAL_MAP) await page.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: TILE }));
   const theme = scheme === 'dark' ? '&tgWebAppThemeParams=' + encodeURIComponent('{"bg_color":"#17212b"}') : '';
   const hash = user ? `#tgWebAppData=${encodeURIComponent(initData(user))}&tgWebAppVersion=${version}&tgWebAppPlatform=android${theme}` : '';
   await page.goto(`${BASE}${path}${hash}`);
