@@ -10,6 +10,7 @@ createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     if (req.url === '/calls') return res.end(JSON.stringify(calls));
     const method = req.url.split('/').pop();
+    if (req.url.includes(':YAROQSIZ')) return res.end('{"ok":false,"description":"Unauthorized"}');
     const raw = Buffer.concat(chunks).toString('latin1');
     const json = (req.headers['content-type'] ?? '').includes('json');
     const body = json ? JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') : { multipart: raw.length };

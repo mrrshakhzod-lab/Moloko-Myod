@@ -4,7 +4,8 @@ import { getSettings } from './catalog.ts';
 import { db } from './db.ts';
 import { UserError } from './errors.ts';
 import { adminSetPayment, adminSetStatus } from './orders.ts';
-import { appUrl, esc, tg, webhookSecret, type TgUser } from './telegram.ts';
+import { saveBotToken } from './secrets.ts';
+import { appUrl, esc, forgetUsername, tg, webhookSecret, type TgUser } from './telegram.ts';
 import { claimAdmin, touchUser } from './users.ts';
 
 interface Update {
@@ -79,13 +80,21 @@ async function onCallback(q: NonNullable<Update['callback_query']>): Promise<voi
 }
 
 /** Botni shu ilovaga bog'laydi. Qayta-qayta chaqirsa ham zarari yo'q. */
-export async function setupBot(): Promise<{ bot: string; url: string }> {
+export async function setupBot(newToken?: string): Promise<{ bot: string; url: string }> {
+  if (newToken !== undefined) {
+    if (!/^\d+:[\w-]{20,}$/.test(newToken)) throw new UserError('Bu bot tokeniga oʻxshamaydi');
+    await tg('getMe', {}, newToken).catch(() => {
+      throw new UserError('Telegram bu tokenni qabul qilmadi');
+    });
+    await saveBotToken(newToken);
+    forgetUsername();
+  }
   const url = appUrl();
   const s = await getSettings();
   const me = await tg<{ username: string }>('getMe');
   await tg('setWebhook', {
     url: `${url}/api/bot`,
-    secret_token: webhookSecret(),
+    secret_token: await webhookSecret(),
     allowed_updates: ['message', 'callback_query'],
   });
   await Promise.all([

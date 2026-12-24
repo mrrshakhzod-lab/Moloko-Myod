@@ -15,7 +15,7 @@ fi
 "$PG_BIN/psql" -U postgres -p 5433 -tc "SELECT 1 FROM pg_database WHERE datname='moloko'" | grep -q 1 ||
   "$PG_BIN/createdb" -U postgres -p 5433 moloko
 export DATABASE_URL=postgres://postgres@127.0.0.1:5433/moloko
-export BOT_TOKEN=100:LOCAL_TEST ADMIN_CODE=local-admin APP_URL=https://local.test TELEGRAM_API=http://127.0.0.1:4010
+export BOT_TOKEN=${BOT_TOKEN-100:LOCAL_TEST_TOKEN_000000} ADMIN_CODE=local-admin APP_URL=https://local.test TELEGRAM_API=http://127.0.0.1:4010
 node scripts/mock-telegram.mjs &
 MOCK=$!
 node node_modules/next/dist/bin/next "${1:-dev}" -p "${PORT:-3000}" &

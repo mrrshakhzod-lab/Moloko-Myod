@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 export const BASE = process.env.BASE ?? 'http://localhost:3000';
 export const MOCK = 'http://127.0.0.1:4010';
-const TOKEN = '100:LOCAL_TEST';
+export const TOKEN = '100:LOCAL_TEST_TOKEN_000000';
 const SDK = readFileSync(new URL('../../node_modules/@twa-dev/sdk/dist/telegram-web-apps.js', import.meta.url), 'utf8');
 
 export function initData(user) {

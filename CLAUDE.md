@@ -13,9 +13,10 @@ npx vercel deploy --prod --yes --token "$VERCEL_TOKEN"
 ```
 
 - Haqiqiy Vercel tokeni bulut muhitining "Network secrets" bo'limida, `api.vercel.com` uchun saqlanadi va so'rovga proksi o'zi qo'shadi. `VERCEL_TOKEN` o'zgaruvchisi bo'lmasa, istalgan 24 ta harfli so'z yozilsa bo'ladi. Tokenlarni chatda so'ramang.
-- Production o'zgaruvchilari (Vercel → Settings → Environment Variables): `BOT_TOKEN`, `ADMIN_CODE`, `DATABASE_URL` (Neon ulanganda o'zi paydo bo'ladi). O'zgaruvchi qo'shilsa yoki almashsa, qayta deploy qilish shart.
-- Bot tokeni yoki domen almashsa, deploy'dan keyin botni qayta bog'lang:
-  `curl -X POST https://moloko-myod.vercel.app/api/setup -H "x-setup-code: $ADMIN_CODE"` (webhook, menyu tugmasi, bot tavsifi).
+- Production o'zgaruvchilari: `ADMIN_CODE` (maxfiy, qo'lda qo'shilgan) va `DATABASE_URL` (Neon bazasi `moloko-myod-db`, bepul tarif, Frankfurt, Vercel o'zi qo'shgan). O'zgaruvchi almashsa, qayta deploy qilish shart.
+- Bot tokeni o'zgaruvchida emas, bazadagi `secrets` jadvalida `ADMIN_CODE` bilan shifrlangan. Kiritish yoki almashtirish: egasidan `request_credential` orqali so'raladi (host `moloko-myod.vercel.app`, header `X-Bot-Token`, prefikssiz), keyin:
+  `curl -X POST https://moloko-myod.vercel.app/api/setup -H "x-setup-code: <ADMIN_CODE>"`. Bu buyruq tokenni saqlaydi, webhook, menyu tugmasi va bot tavsifini o'rnatadi. Domen almashsa ham shuni qayta bajaring.
+- `ADMIN_CODE` ni Vercel qayta ko'rsatmaydi. Yo'qolgan bo'lsa: `vercel env rm` va `vercel env add ADMIN_CODE production` bilan yangisini qo'ying, deploy qiling va bot tokenini qayta kiriting (eskisi ochilmaydi).
 - Birinchi admin: `https://t.me/<bot>?start=admin_<ADMIN_CODE>`. Admin paydo bo'lgach bu kod adminlik bermaydi, qolganlar paneldagi taklif havolasi bilan qo'shiladi.
 
 ## Lokal ishga tushirish va sinov

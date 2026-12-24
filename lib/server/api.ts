@@ -9,7 +9,8 @@ import { db, transaction } from './db.ts';
 import { UserError } from './errors.ts';
 import * as orders from './orders.ts';
 import { getStats } from './stats.ts';
-import { botToken, botUsername, safeEqual, verifyInitData, webhookSecret, type TgUser } from './telegram.ts';
+import { botToken } from './secrets.ts';
+import { botUsername, safeEqual, verifyInitData, webhookSecret, type TgUser } from './telegram.ts';
 import { createInvite, getMe, listAdmins, removeAdmin, touchUser } from './users.ts';
 import * as v from './validate.ts';
 
@@ -27,9 +28,9 @@ api.onError((e, c) => {
 });
 api.notFound((c) => c.json({ error: 'Topilmadi' }, 404));
 
-function readUser(c: Context<Env>): TgUser | null {
+async function readUser(c: Context<Env>): Promise<TgUser | null> {
   const header = c.req.header('authorization') ?? '';
-  return header.startsWith('tma ') ? verifyInitData(header.slice(4), botToken()) : null;
+  return header.startsWith('tma ') ? verifyInitData(header.slice(4), await botToken()) : null;
 }
 
 async function body<S extends z.ZodType>(c: Context, schema: S): Promise<z.infer<S>> {
@@ -71,7 +72,7 @@ const imageLimit = bodyLimit({
 /* ---------- Ochiq qism ---------- */
 
 api.get('/bootstrap', async (c) => {
-  const user = readUser(c);
+  const user = await readUser(c);
   if (user) await touchUser(user);
   const [settings, categories, products, banners, me, bot] = await Promise.all([
     getSettings(),
@@ -98,7 +99,7 @@ api.get('/img/:id', async (c) => {
 });
 
 api.post('/bot', async (c) => {
-  if (!safeEqual(c.req.header('x-telegram-bot-api-secret-token') ?? '', webhookSecret())) return c.body(null, 401);
+  if (!safeEqual(c.req.header('x-telegram-bot-api-secret-token') ?? '', await webhookSecret())) return c.body(null, 401);
   try {
     await handleUpdate(await c.req.json());
   } catch (e) {
@@ -111,14 +112,14 @@ api.post('/bot', async (c) => {
 api.post('/setup', async (c) => {
   const code = process.env.ADMIN_CODE;
   if (!code || !safeEqual(c.req.header('x-setup-code') ?? '', code)) return c.body(null, 401);
-  return c.json(await setupBot());
+  return c.json(await setupBot(c.req.header('x-bot-token')?.trim()));
 });
 
 /* ---------- Mijoz (Telegram imzosi shart) ---------- */
 
 const auth = new Hono<Env>();
 auth.use(async (c, next) => {
-  const user = readUser(c);
+  const user = await readUser(c);
   if (!user) throw new UserError('Ilovani yopib, bot orqali qayta oching', 401, 'auth');
   const { isAdmin } = await touchUser(user);
   c.set('user', user);

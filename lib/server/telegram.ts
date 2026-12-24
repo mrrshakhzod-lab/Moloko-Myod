@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { botToken } from './secrets.ts';
 
 const MAX_AGE_SEC = 48 * 3600;
 
@@ -33,14 +34,8 @@ export function verifyInitData(initData: string, botToken: string, now = Date.no
   }
 }
 
-export function botToken(): string {
-  const t = process.env.BOT_TOKEN?.trim();
-  if (!t) throw new Error('BOT_TOKEN sozlanmagan');
-  return t;
-}
-
-export function webhookSecret(): string {
-  return hmac(botToken(), 'webhook').toString('hex');
+export async function webhookSecret(): Promise<string> {
+  return hmac(await botToken(), 'webhook').toString('hex');
 }
 
 export function safeEqual(a: string, b: string): boolean {
@@ -56,10 +51,10 @@ export function appUrl(): string {
 
 export class TelegramError extends Error {}
 
-export async function tg<T = unknown>(method: string, payload: Record<string, unknown> | FormData = {}): Promise<T> {
+export async function tg<T = unknown>(method: string, payload: Record<string, unknown> | FormData = {}, token?: string): Promise<T> {
   const base = process.env.TELEGRAM_API ?? 'https://api.telegram.org';
   const form = payload instanceof FormData;
-  const res = await fetch(`${base}/bot${botToken()}/${method}`, {
+  const res = await fetch(`${base}/bot${token ?? (await botToken())}/${method}`, {
     method: 'POST',
     headers: form ? undefined : { 'content-type': 'application/json' },
     body: form ? payload : JSON.stringify(payload),
@@ -73,6 +68,10 @@ export async function tg<T = unknown>(method: string, payload: Record<string, un
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 let username: Promise<string> | undefined;
+/** Token almashganda eski bot nomi qolib ketmasin. */
+export function forgetUsername(): void {
+  username = undefined;
+}
 export function botUsername(): Promise<string> {
   username ??= tg<{ username: string }>('getMe')
     .then((m) => m.username)

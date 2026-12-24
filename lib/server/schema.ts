@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { seed } from './seed.ts';
 
-const VERSION = 1;
+const VERSION = 2;
 
 const DDL = `
 CREATE TABLE settings (
@@ -158,6 +158,9 @@ export async function migrate(pool: pg.Pool): Promise<void> {
     if (current < 1) {
       await client.query(DDL);
       await seed(client);
+    }
+    if (current < 2) {
+      await client.query('CREATE TABLE secrets (name text PRIMARY KEY, value bytea NOT NULL)');
     }
     if (current < VERSION) {
       await client.query('INSERT INTO schema_version VALUES ($1)', [VERSION]);

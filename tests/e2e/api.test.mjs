@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { BASE, bot, calls, client, wait } from './helpers.mjs';
+import { BASE, TOKEN, bot, calls, client, wait } from './helpers.mjs';
 
 const run = Math.floor(Math.random() * 1e8);
 const owner = { id: 5_000_000_000 + run, first_name: 'Egasi', username: 'egasi' };
@@ -21,6 +21,20 @@ let products;
 const order = (over = {}) => ({
   clientKey: randomUUID(), type: 'pickup', items: [{ productId: products[0].id, qty: 1 }], promoCode: null, customerName: 'Dilnoza <b>',
   phone: '+998901234567', comment: '', paymentMethod: 'cash', changeFrom: null, expectedTotal: products[0].price, ...over,
+});
+
+const setup = (headers) => fetch(`${BASE}/api/setup`, { method: 'POST', headers });
+
+test('bot tokeni himoyalangan soʻrov bilan kiritiladi', async () => {
+  assert.equal((await anon('GET', '/bootstrap')).status, 200, 'tokensiz ham menyu ochiladi');
+  const code = { 'x-setup-code': 'local-admin' };
+  assert.equal((await setup({ 'x-setup-code': 'xato', 'x-bot-token': TOKEN })).status, 401);
+  assert.equal((await setup({ ...code, 'x-bot-token': 'salom' })).status, 400);
+  assert.equal((await setup({ ...code, 'x-bot-token': '100:YAROQSIZ_TOKEN_0000000' })).status, 400);
+  assert.equal((await B('GET', '/orders')).status, 500, 'yaroqsiz token saqlanmasin');
+  const r = await setup({ ...code, 'x-bot-token': TOKEN });
+  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test' });
+  assert.equal((await B('GET', '/orders')).status, 200);
 });
 
 test('begona va imzosiz kirish yopiq', async () => {
