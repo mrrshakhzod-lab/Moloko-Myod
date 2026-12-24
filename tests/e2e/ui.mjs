@@ -73,12 +73,12 @@ async function buyerFlow() {
 
 async function adminFlow() {
   const { page, errors } = await phone(browser, adminUser, { path: '/?admin=home' });
-  await page.getByLabel('Admin kodi').fill('XATO-KOD-1');
+  await page.getByLabel('Kirish kodi').fill('XATO-KOD-1');
   await page.getByRole('button', { name: 'Kirish' }).click();
   await page.waitForSelector('text=Yana 4 ta urinish qoldi');
   await noOverflow(page, 'kod oynasi');
   await shot(page, '19-kod');
-  await page.getByLabel('Admin kodi').fill('asal-7k4q-92');
+  await page.getByLabel('Kirish kodi').fill('asal-7k4q-92');
   await page.keyboard.press('Enter');
   await page.waitForSelector('.view .title');
   await page.waitForTimeout(700);
@@ -111,15 +111,22 @@ async function adminFlow() {
   await shot(page, '25-promokod');
   await page.getByRole('button', { name: 'Yopish' }).click();
   await page.getByRole('button', { name: 'Orqaga' }).click();
-  await page.getByRole('button', { name: /Adminlar/ }).click();
+  await page.getByRole('button', { name: /^Xodimlar/ }).click();
   await page.waitForSelector('text=Shahzod (siz)');
   await page.waitForTimeout(400);
   await noOverflow(page, 'adminlar');
   await shot(page, '28-adminlar');
-  await page.getByRole('button', { name: 'Kodni oʻzgartirish' }).click();
-  await page.waitForTimeout(400);
-  await shot(page, '29-yangi-kod');
-  await page.getByRole('button', { name: 'Yopish' }).click();
+  // Kuryer va xodim kodlari panelda yaratiladi, ular shu kod bilan kiradi.
+  const codes = {};
+  for (const [key, name, screen] of [['staff', /^Xodim kodini/, null], ['courier', /^Kuryer kodini/, '29-yangi-kod']]) {
+    await page.getByRole('button', { name }).click();
+    await page.waitForTimeout(400);
+    if (screen) await shot(page, screen);
+    await page.getByRole('button', { name: 'Saqlash' }).click();
+    codes[key] = await page.locator('.big-code').innerText();
+    if (screen) await shot(page, '29b-kod-tayyor');
+    await page.getByRole('button', { name: 'Yopish' }).click();
+  }
   await page.getByRole('button', { name: 'Orqaga' }).click();
   await page.getByRole('button', { name: /Kafe maʼlumotlari/ }).first().click();
   await page.waitForTimeout(500);
@@ -127,7 +134,7 @@ async function adminFlow() {
   await page.evaluate(() => document.querySelector('.page:not([hidden])').scrollTo(0, 760));
   await page.waitForTimeout(200);
   await shot(page, '26-sozlama');
-  return { page, errors };
+  return { page, errors, codes };
 }
 
 const [b, a] = await Promise.all([buyerFlow(), adminFlow()]);
@@ -144,6 +151,69 @@ await a.page.getByRole('button', { name: 'Qabul qilish' }).click();
 await a.page.waitForSelector('text=Tayyorlashni boshlash');
 const mine = (await client(buyer)('GET', '/orders')).body[0];
 assert.deepEqual([mine.status, mine.paymentStatus], ['accepted', 'paid']);
+
+async function signIn(user, code, title) {
+  const w = await phone(browser, user, { path: '/?admin=home' });
+  await w.page.getByLabel('Kirish kodi').fill(code);
+  await w.page.getByRole('button', { name: 'Kirish' }).click();
+  await w.page.getByRole('heading', { name: title }).waitFor();
+  return w;
+}
+// Xodim tayyorlashni boshlaydi, kuryer olib yetkazadi.
+const staff = await signIn({ id: 3_500_000_000 + Math.floor(Math.random() * 1e8), first_name: 'Nodira' }, a.codes.staff, 'Xodim');
+await staff.page.getByRole('radio', { name: 'Shirinliklar' }).click();
+const eclair = staff.page.getByRole('switch', { name: 'Ekler: sotuvda bor' });
+await staff.page.waitForTimeout(300);
+await staff.page.locator('.toggle', { has: eclair }).click();
+await staff.page.waitForSelector('text=Tugagan');
+await shot(staff.page, '33-xodim-mahsulot');
+await noOverflow(staff.page, 'xodim');
+await staff.page.waitForFunction(() => !document.querySelector('.toggle input:disabled'));
+await staff.page.locator('.toggle', { has: eclair }).click();
+await staff.page.getByRole('radio', { name: 'Buyurtmalar' }).click();
+await staff.page.getByRole('button', { name: 'Jarayonda' }).click();
+await staff.page.waitForSelector('text=Madina');
+await shot(staff.page, '32-xodim');
+await staff.page.getByRole('button', { name: /Madina/ }).last().click();
+await staff.page.getByRole('button', { name: 'Tayyorlashni boshlash' }).click();
+await staff.page.waitForSelector('text=Kuryerga berildi');
+
+// Naqd pulli yana bitta yetkazish: kuryer qancha olish va qaytimni ko'radi.
+const cashBuyer = client({ id: 9_300_000_000 + Math.floor(Math.random() * 1e8), first_name: 'Sardor' });
+const tort = (await cashBuyer('GET', '/bootstrap')).body.products.find((p) => p.name === 'Napoleon');
+const cash = await cashBuyer('POST', '/orders', {
+  clientKey: crypto.randomUUID(), type: 'delivery', items: [{ productId: tort.id, qty: 1 }], promoCode: null, customerName: 'Sardor',
+  phone: '+998931112233', comment: 'Eshik oldida kutaman', paymentMethod: 'cash', changeFrom: 200000, expectedTotal: tort.price + 10000,
+  address: 'Navoiy koʻchasi, 30', details: '2-podyezd, 5-qavat', lat: 41.325, lng: 69.255,
+});
+assert.equal(cash.status, 201, JSON.stringify(cash.body));
+for (const [from, to] of [['new', 'accepted'], ['accepted', 'preparing']])
+  await client(adminUser)('POST', `/cafe/orders/${cash.body.id}/status`, { from, to });
+
+const courierUser = { id: 3_700_000_000 + Math.floor(Math.random() * 1e8), first_name: 'Aziz' };
+const courier = await signIn(courierUser, a.codes.courier, 'Kuryer');
+const card = courier.page.locator('.delivery', { hasText: 'Madina' });
+await card.waitFor();
+assert.match(await courier.page.locator('.delivery', { hasText: 'Sardor' }).locator('.delivery-pay').innerText(), /175.000[^]*25.000/);
+await courier.page.waitForTimeout(3300); // xabarcha yo'qolsin
+await shot(courier.page, '34-kuryer');
+await noOverflow(courier.page, 'kuryer');
+await card.getByRole('button', { name: 'Oldim, yoʻlga chiqdim' }).click();
+await card.getByRole('button', { name: 'Yetkazildi' }).waitFor();
+await shot(courier.page, '35-kuryer-yolda');
+// Ilovani qayta ochsa, kod so'ramaydi va ish oynasidan boshlanadi.
+const again = await phone(browser, courierUser, { width: 320, height: 640, scheme: 'dark' });
+await again.page.locator('.delivery', { hasText: 'Madina' }).waitFor();
+await again.page.waitForTimeout(400);
+await noOverflow(again.page, 'kuryer 320px');
+await shot(again.page, '36-kuryer-kichik');
+await card.getByRole('button', { name: 'Yetkazildi' }).click();
+await card.waitFor({ state: 'detached' });
+await courier.page.waitForSelector('text=1 ta');
+assert.equal((await client(buyer)('GET', '/orders')).body[0].status, 'done');
+await courier.page.getByRole('button', { name: 'Oynadan chiqish' }).click();
+await courier.page.waitForSelector('.card');
+await courier.page.getByRole('button', { name: 'Kuryer', exact: true }).waitFor({ state: 'detached' });
 
 const dark = await phone(browser, buyer, { scheme: 'dark' });
 await dark.page.waitForSelector('.card');
@@ -163,6 +233,6 @@ await noOverflow(small.page, '320px');
 await shot(small.page, '31-kichik');
 const web = await phone(browser, null);
 await web.page.waitForSelector('.card');
-assert.deepEqual([...b.errors, ...a.errors, ...dark.errors, ...small.errors, ...modern.errors, ...web.errors], []);
+assert.deepEqual([...b.errors, ...a.errors, ...staff.errors, ...courier.errors, ...again.errors, ...dark.errors, ...small.errors, ...modern.errors, ...web.errors], []);
 await browser.close();
 console.log('UI: hammasi oʻtdi');

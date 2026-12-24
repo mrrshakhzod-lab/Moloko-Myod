@@ -1790,6 +1790,66 @@ dd {
 }
 
 /* ---------- Boshqaruv ---------- */
+.team,
+.deliveries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.team + .team {
+  margin-top: 14px;
+}
+.delivery {
+  gap: 10px;
+}
+.delivery .stack-row {
+  flex-wrap: wrap;
+}
+.delivery .stack-row .btn {
+  white-space: nowrap;
+}
+.delivery-to {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.delivery-to .muted {
+  font-size: 15px;
+}
+.delivery-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--sunk);
+  font-weight: 600;
+}
+.delivery-pay.ok {
+  background: var(--green-wash);
+  color: var(--green);
+}
+.delivery-pay.warn {
+  background: var(--red-wash);
+  color: var(--red);
+}
+.big-code {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-align: center;
+  padding: 16px 10px;
+  border-radius: 16px;
+  background: var(--sunk);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.invite {
+  white-space: pre-line;
+  user-select: text;
+}
 .setup {
   border: 2px solid var(--honey);
   border-radius: 20px;

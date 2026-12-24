@@ -1,6 +1,6 @@
 import { km, money, prettyPhone } from '../shared/format.ts';
 import { actionLabel, nextStatus, statusLabel } from '../shared/pricing.ts';
-import type { Order } from '../shared/types.ts';
+import type { Order, Role } from '../shared/types.ts';
 import { db } from './db.ts';
 import { appUrl, esc, tg } from './telegram.ts';
 
@@ -13,7 +13,7 @@ const PAYMENT = {
   rejected: 'chek rad etilgan',
 };
 
-export function adminText(o: Order): string {
+function cafeText(o: Order): string {
   const lines = [
     `<b>${o.status === 'new' ? '🔔 Yangi buyurtma' : 'Buyurtma'} №${o.id}</b>`,
     `Holati: <b>${statusLabel(o.status, o.type)}</b>${o.cancelReason ? ` (${esc(o.cancelReason)})` : ''}`,
@@ -32,6 +32,7 @@ export function adminText(o: Order): string {
     o.type === 'delivery'
       ? `🛵 ${esc(o.address)}${o.details ? `, ${esc(o.details)}` : ''} (≈ ${km(o.distanceKm ?? 0)})`
       : '🏪 Oʻzi olib ketadi',
+    ...(o.courierName ? [`Kuryer: ${esc(o.courierName)}`] : []),
     `👤 ${esc(o.customerName)}${o.username ? ` (@${esc(o.username)})` : ''}`,
     `📞 ${prettyPhone(o.phone).replace(/\u00a0/g, '')}`,
   );
@@ -39,7 +40,7 @@ export function adminText(o: Order): string {
   return lines.join('\n');
 }
 
-export function adminKeyboard(o: Order): { inline_keyboard: Button[][] } {
+function cafeKeyboard(o: Order): { inline_keyboard: Button[][] } {
   const rows: Button[][] = [];
   const next = nextStatus(o.status, o.type);
   if (o.paymentMethod === 'card' && o.paymentStatus === 'receipt' && o.status !== 'cancelled') {
@@ -60,8 +61,50 @@ export function adminKeyboard(o: Order): { inline_keyboard: Button[][] } {
   return { inline_keyboard: rows };
 }
 
-async function adminIds(): Promise<number[]> {
-  const { rows } = await (await db()).query('SELECT id FROM users WHERE is_admin');
+/** Kuryer xabari: boshqa kuryer olgan yoki yopilgan buyurtmada mijoz manzili va telefoni ko'rinib turmaydi. */
+function courierMessage(o: Order, courierId: number): { text: string; reply_markup: { inline_keyboard: Button[][] } } {
+  const n = `<b>№${o.id}</b>`;
+  const plain = (text: string) => ({ text, reply_markup: { inline_keyboard: [] } });
+  if (o.status === 'cancelled') return plain(`❌ ${n} bekor qilindi, yetkazish kerak emas.`);
+  if (o.courierId && o.courierId !== courierId) return plain(`🛵 ${n} buyurtmani boshqa kuryer oldi.`);
+  if (o.status === 'done')
+    return plain(`✅ ${n} yetkazildi.${o.paymentMethod === 'cash' ? ` Naqd: ${money(o.total)}.` : ''}`);
+  const cash = o.changeFrom
+    ? `💵 Mijozdan oling: <b>${money(o.total)}</b>\nQaytim tayyorlang: ${money(o.changeFrom - o.total)} (${money(o.changeFrom)}dan)`
+    : `💵 Mijozdan oling: <b>${money(o.total)}</b>`;
+  const lines = [
+    `🛵 <b>Yetkazish №${o.id}</b>`,
+    o.status === 'preparing' ? 'Kafeda tayyorlanmoqda. Olgach, pastdagi tugmani bosing.' : 'Yoʻlda',
+    '',
+    `📍 ${esc(o.address)}${o.details ? `, ${esc(o.details)}` : ''} (≈ ${km(o.distanceKm ?? 0)})`,
+    `👤 ${esc(o.customerName)}`,
+    `📞 ${prettyPhone(o.phone).replace(/\u00a0/g, '')}`,
+    '',
+    ...o.items.map((i) => `• ${esc(i.name)} × ${i.qty}`),
+    '',
+    o.paymentMethod === 'cash'
+      ? cash
+      : o.paymentStatus === 'paid'
+        ? '💳 Karta orqali toʻlangan, pul olmang'
+        : '⚠️ Karta toʻlovi hali tasdiqlanmagan, kafedan soʻrang',
+  ];
+  if (o.comment) lines.push(`💬 ${esc(o.comment)}`);
+  return {
+    text: lines.join('\n'),
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: o.status === 'preparing' ? '▶️ Oldim, yoʻlga chiqdim' : '✅ Yetkazildi', callback_data: `cr:${o.id}:${o.status}` }],
+        [
+          { text: '📍 Yoʻl koʻrsatish', url: `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}` },
+          { text: 'Ilovada ochish', web_app: { url: `${appUrl()}/?admin=home` } },
+        ],
+      ],
+    },
+  };
+}
+
+async function idsOf(...roles: Role[]): Promise<number[]> {
+  const { rows } = await (await db()).query('SELECT id FROM users WHERE role = ANY($1)', [roles]);
   return rows.map((r) => r.id);
 }
 
@@ -71,39 +114,53 @@ async function each<T>(items: T[], fn: (item: T) => Promise<unknown>): Promise<v
   for (const r of results) if (r.status === 'rejected') console.error('telegram:', String(r.reason));
 }
 
-export async function notifyAdminsNewOrder(o: Order): Promise<void> {
-  await each(await adminIds(), async (chat) => {
-    const m = await tg<{ message_id: number }>('sendMessage', {
-      chat_id: chat,
-      text: adminText(o),
-      parse_mode: 'HTML',
-      reply_markup: adminKeyboard(o),
-    });
-    await (await db()).query(
-      `INSERT INTO admin_messages VALUES ($1, $2, $3)
-       ON CONFLICT (order_id, chat_id) DO UPDATE SET message_id = excluded.message_id`,
-      [o.id, chat, m.message_id],
-    );
-  });
+type Message = { text: string; reply_markup: { inline_keyboard: Button[][] } };
+
+/** Xabarni yuboradi va raqamini eslab qoladi: holat o'zgarsa shu xabarning o'zi yangilanadi. */
+async function sendTracked(orderId: number, chat: number, message: Message): Promise<void> {
+  const m = await tg<{ message_id: number }>('sendMessage', { chat_id: chat, parse_mode: 'HTML', ...message });
+  await (await db()).query(
+    `INSERT INTO admin_messages VALUES ($1, $2, $3)
+     ON CONFLICT (order_id, chat_id) DO UPDATE SET message_id = excluded.message_id`,
+    [orderId, chat, m.message_id],
+  );
 }
 
-export async function refreshAdminMessages(o: Order): Promise<void> {
-  const { rows } = await (await db()).query('SELECT chat_id, message_id FROM admin_messages WHERE order_id = $1', [o.id]);
-  await each(rows, (r) =>
+const cafeMessage = (o: Order): Message => ({ text: cafeText(o), reply_markup: cafeKeyboard(o) });
+
+export async function notifyNewOrder(o: Order): Promise<void> {
+  await each(await idsOf('admin', 'staff'), (chat) => sendTracked(o.id, chat, cafeMessage(o)));
+}
+
+export async function notifyCouriers(o: Order): Promise<void> {
+  await each(await idsOf('courier'), (chat) => sendTracked(o.id, chat, courierMessage(o, chat)));
+}
+
+/** Xabar tahrirlansa telefon jiringlamaydi, yo'ldagi kuryerga shuning uchun yangi xabar boradi. */
+export async function notifyCourierCancelled(o: Order): Promise<void> {
+  if (o.courierId) await each([o.courierId], (chat) => tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', ...courierMessage(o, chat) }));
+}
+
+export async function refreshMessages(o: Order): Promise<void> {
+  const { rows } = await (await db()).query(
+    `SELECT m.chat_id AS chat, m.message_id AS message, u.role
+       FROM admin_messages m JOIN users u ON u.id = m.chat_id WHERE m.order_id = $1 AND u.role IS NOT NULL`,
+    [o.id],
+  );
+  await each(rows as { chat: number; message: number; role: Role }[], (r) =>
     tg('editMessageText', {
-      chat_id: r.chat_id,
-      message_id: r.message_id,
-      text: adminText(o),
+      chat_id: r.chat,
+      message_id: r.message,
       parse_mode: 'HTML',
-      reply_markup: adminKeyboard(o),
+      ...(r.role === 'courier' ? courierMessage(o, r.chat) : cafeMessage(o)),
     }).catch((e) => {
       if (!/not modified/.test(String(e))) throw e;
     }),
   );
 }
 
-export async function notifyAdminsReceipt(o: Order, mime: string, data: Buffer): Promise<void> {
-  await each(await adminIds(), (chat) => {
+export async function notifyReceipt(o: Order, mime: string, data: Buffer): Promise<void> {
+  await each(await idsOf('admin', 'staff'), (chat) => {
     const form = new FormData();
     form.set('chat_id', String(chat));
     form.set('caption', `💳 №${o.id} buyurtma uchun chek. Summa: ${money(o.total)}`);
@@ -168,15 +225,21 @@ export async function notifyCustomer(o: Order, about: 'status' | 'payment'): Pro
   );
 }
 
+const JOINED: Record<Role, string> = {
+  admin: 'boshqaruv paneliga kirdi',
+  staff: 'kafe xodimi sifatida kirdi',
+  courier: 'kuryer sifatida kirdi',
+};
+
 /** Kimdir kod bilan kirsa, qolgan adminlar darhol biladi. */
-export async function notifyAdminsJoined(user: { id: number; first_name?: string; username?: string }): Promise<void> {
-  const others = (await adminIds()).filter((id) => id !== user.id);
+export async function notifyJoined(user: { id: number; first_name?: string; username?: string }, role: Role): Promise<void> {
+  const others = (await idsOf('admin')).filter((id) => id !== user.id);
   const who = `${esc(user.first_name ?? 'Ismsiz')}${user.username ? ` (@${esc(user.username)})` : ''}`;
   await each(others, (chat) =>
     tg('sendMessage', {
       chat_id: chat,
       parse_mode: 'HTML',
-      text: `🔐 <b>${who}</b> kod bilan boshqaruv paneliga kirdi.\n\nTanimasangiz, panelda «Yana → Adminlar» boʻlimidan chiqarib yuboring va kodni oʻzgartiring.`,
+      text: `🔐 <b>${who}</b> kod bilan ${JOINED[role]}.\n\nTanimasangiz, panelda «Yana → Xodimlar» boʻlimidan chiqarib yuboring va kodni oʻzgartiring.`,
     }),
   );
 }

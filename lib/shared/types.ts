@@ -10,6 +10,16 @@ export type OrderStatus =
   | 'done'
   | 'cancelled';
 
+/** admin: hammasi; staff: buyurtmalar va mahsulot bor-yo'qligi; courier: faqat yetkazish. */
+export const ROLES = ['admin', 'staff', 'courier'] as const;
+export type Role = (typeof ROLES)[number];
+
+export interface Team {
+  people: { id: number; firstName: string; username: string | null; role: Role }[];
+  /** Kodi qo'yilgan rollar */
+  codes: Role[];
+}
+
 export interface Settings {
   name: string;
   about: string;
@@ -91,7 +101,7 @@ export interface Me {
   id: number;
   firstName: string;
   phone: string;
-  isAdmin: boolean;
+  role: Role | null;
   favorites: number[];
   lastAddress: SavedAddress | null;
   activeOrders: number;
@@ -142,6 +152,15 @@ export interface Order {
   events: { status: OrderStatus; at: string }[];
   userId?: number;
   username?: string | null;
+  /** Mijozga yuborilmaydi */
+  courierId?: number | null;
+  courierName?: string | null;
+}
+
+export interface CourierDesk {
+  orders: Order[];
+  /** Bugun shu kuryer yetkazganlari va mijozlardan olgan naqd puli */
+  today: { count: number; cash: number };
 }
 
 export interface Review {

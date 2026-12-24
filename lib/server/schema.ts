@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { seed } from './seed.ts';
 
-const VERSION = 3;
+const VERSION = 4;
 
 const DDL = `
 CREATE TABLE settings (
@@ -170,6 +170,13 @@ export async function migrate(pool: pg.Pool): Promise<void> {
         `CREATE TABLE admin_attempts (id serial PRIMARY KEY, user_id bigint NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
       );
       await client.query('CREATE INDEX admin_attempts_at_idx ON admin_attempts (at)');
+    }
+    if (current < 4) {
+      await client.query(`ALTER TABLE users ADD COLUMN role text CHECK (role IN ('admin', 'staff', 'courier'))`);
+      await client.query(`UPDATE users SET role = 'admin' WHERE is_admin`);
+      await client.query('ALTER TABLE users DROP COLUMN is_admin');
+      await client.query('ALTER TABLE orders ADD COLUMN courier_id bigint REFERENCES users(id)');
+      await client.query('CREATE INDEX orders_courier_idx ON orders (courier_id) WHERE courier_id IS NOT NULL');
     }
     if (current < VERSION) {
       await client.query('INSERT INTO schema_version VALUES ($1)', [VERSION]);

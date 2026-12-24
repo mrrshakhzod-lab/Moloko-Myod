@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ROLES } from '../shared/types.ts';
 import { normalizePhone } from '../shared/format.ts';
 
 // O'z matnimiz yozilmagan joyda inglizcha standart xato chiqmasin.
@@ -128,4 +129,4 @@ export const settingsSchema = z
   .refine((s) => !s.cardNumber || s.cardOwner, 'Karta egasining ismini yozing');
 
 export const codeSchema = z.object({ code: required(100, 'Kodni kiriting') });
-export const newCodeSchema = codeSchema.extend({ removeOthers: z.boolean() });
+export const newCodeSchema = codeSchema.extend({ role: z.enum(ROLES), removeOthers: z.boolean() });

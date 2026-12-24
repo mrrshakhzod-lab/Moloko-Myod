@@ -3,21 +3,21 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { after } from 'next/server';
 import type { z } from 'zod';
-import type { Bootstrap } from '../shared/types.ts';
-import { loginAdmin, setAdminCode } from './admin-access.ts';
+import type { Bootstrap, Order, Role } from '../shared/types.ts';
 import { handleUpdate, setupBot } from './bot.ts';
 import { getSettings, listBanners, listCategories, listProducts, listPromos, listReviews } from './catalog.ts';
 import { db, transaction } from './db.ts';
 import { UserError } from './errors.ts';
-import { notifyAdminsJoined } from './notify.ts';
+import { notifyJoined } from './notify.ts';
 import * as orders from './orders.ts';
+import { dropRole, getTeam, login, setCode } from './roles.ts';
 import { getStats } from './stats.ts';
 import { botToken } from './secrets.ts';
 import { botUsername, safeEqual, verifyInitData, webhookSecret, type TgUser } from './telegram.ts';
-import { getMe, listAdmins, removeAdmin, touchUser } from './users.ts';
+import { getMe, touchUser } from './users.ts';
 import * as v from './validate.ts';
 
-type Env = { Variables: { user: TgUser; isAdmin: boolean } };
+type Env = { Variables: { user: TgUser; role: Role | null } };
 
 const MAX_IMAGE = 4 * 1024 * 1024;
 
@@ -116,9 +116,9 @@ api.post('/setup', async (c) => {
   const secret = process.env.SETUP_SECRET;
   if (!secret || !safeEqual(c.req.header('x-setup-secret') ?? '', secret)) return c.body(null, 401);
   const adminCode = c.req.header('x-admin-code');
-  if (adminCode) await setAdminCode(adminCode);
+  if (adminCode) await setCode('admin', adminCode);
   const bot = await setupBot(c.req.header('x-bot-token')?.trim());
-  return c.json({ ...bot, admins: (await listAdmins()).length });
+  return c.json({ ...bot, admins: (await getTeam()).people.filter((p) => p.role === 'admin').length });
 });
 
 /* ---------- Mijoz (Telegram imzosi shart) ---------- */
@@ -127,9 +127,9 @@ const auth = new Hono<Env>();
 auth.use(async (c, next) => {
   const user = await readUser(c);
   if (!user) throw new UserError('Ilovani yopib, bot orqali qayta oching', 401, 'auth');
-  const { isAdmin } = await touchUser(user);
+  const { role } = await touchUser(user);
   c.set('user', user);
-  c.set('isAdmin', isAdmin);
+  c.set('role', role);
   c.header('cache-control', 'no-store');
   await next();
 });
@@ -156,13 +156,18 @@ auth.get('/promo', async (c) => {
   return c.json({ code: p.code, kind: p.kind, value: p.value, minTotal: p.minTotal });
 });
 
-auth.get('/orders', async (c) => c.json(await orders.listUserOrders(c.get('user').id)));
-auth.post('/orders', async (c) => c.json(await orders.createOrder(c.get('user').id, await body(c, v.orderSchema)), 201));
-auth.get('/orders/:id', async (c) => c.json(await orders.getOrder(idParam(c), c.get('user').id)));
-auth.post('/orders/:id/cancel', async (c) => c.json(await orders.customerCancel(idParam(c), c.get('user').id)));
+/** Kuryer kimligi mijozga kerak emas. */
+const forCustomer = ({ courierId, courierName, ...o }: Order): Order => o;
+
+auth.get('/orders', async (c) => c.json((await orders.listUserOrders(c.get('user').id)).map(forCustomer)));
+auth.post('/orders', async (c) =>
+  c.json(forCustomer(await orders.createOrder(c.get('user').id, await body(c, v.orderSchema))), 201),
+);
+auth.get('/orders/:id', async (c) => c.json(forCustomer(await orders.getOrder(idParam(c), c.get('user').id))));
+auth.post('/orders/:id/cancel', async (c) => c.json(forCustomer(await orders.customerCancel(idParam(c), c.get('user').id))));
 auth.post('/orders/:id/receipt', imageLimit, async (c) => {
   const { mime, data } = await readImage(c);
-  return c.json(await orders.attachReceipt(idParam(c), c.get('user').id, mime, data));
+  return c.json(forCustomer(await orders.attachReceipt(idParam(c), c.get('user').id, mime, data)));
 });
 
 auth.get('/products/:id/reviews', async (c) => {
@@ -193,40 +198,69 @@ auth.post('/reviews', async (c) => {
   return c.json({ ok: true });
 });
 
-auth.post('/admin-login', async (c) => {
+/* ---------- Xodimlar: kirish va chiqish ---------- */
+
+auth.post('/login', async (c) => {
   const user = c.get('user');
-  await loginAdmin(user, (await body(c, v.codeSchema)).code);
-  after(() => notifyAdminsJoined(user));
+  const role = await login(user, (await body(c, v.codeSchema)).code);
+  after(() => notifyJoined(user, role));
+  return c.json({ role });
+});
+auth.post('/logout', async (c) => {
+  await dropRole(c.get('user').id);
   return c.json({ ok: true });
 });
 
-/* ---------- Admin ---------- */
+function desk(...roles: Role[]) {
+  const app = new Hono<Env>();
+  app.use(async (c, next) => {
+    const role = c.get('role');
+    if (!role || !roles.includes(role)) throw new UserError('Bu boʻlim siz uchun yopiq', 403);
+    await next();
+  });
+  return app;
+}
 
-const admin = new Hono<Env>();
-admin.use(async (c, next) => {
-  if (!c.get('isAdmin')) throw new UserError('Bu boʻlim faqat adminlar uchun', 403);
-  await next();
+/* ---------- Kuryer ---------- */
+
+const courier = desk('courier');
+courier.get('/orders', async (c) => c.json(await orders.courierDesk(c.get('user').id)));
+courier.post('/orders/:id/:from', async (c) => {
+  await orders.courierStep(idParam(c), c.req.param('from'), c.get('user').id);
+  return c.json(await orders.courierDesk(c.get('user').id));
 });
 
-admin.get('/stats', async (c) => c.json(await getStats()));
+/* ---------- Kafe: admin va xodim ---------- */
 
-admin.get('/orders', async (c) =>
-  c.json(await orders.listAdminOrders(c.req.query('group') ?? 'new', Number(c.req.query('before')) || undefined)),
+const cafe = desk('admin', 'staff');
+cafe.get('/orders', async (c) =>
+  c.json(await orders.listCafeOrders(c.req.query('group') ?? 'new', Number(c.req.query('before')) || undefined)),
 );
-admin.get('/orders/:id', async (c) => c.json(await orders.getOrder(idParam(c))));
-admin.post('/orders/:id/status', async (c) => {
+cafe.get('/orders/:id', async (c) => c.json(await orders.getOrder(idParam(c))));
+cafe.post('/orders/:id/status', async (c) => {
   const { from, to, reason } = await body(c, v.statusSchema);
-  return c.json(await orders.adminSetStatus(idParam(c), from, to, reason));
+  return c.json(await orders.cafeSetStatus(idParam(c), from, to, reason));
 });
-admin.post('/orders/:id/payment/:to', async (c) => {
+cafe.post('/orders/:id/payment/:to', async (c) => {
   const to = c.req.param('to');
   if (to !== 'paid' && to !== 'rejected') throw new UserError('Topilmadi', 404);
-  return c.json(await orders.adminSetPayment(idParam(c), to));
+  return c.json(await orders.cafeSetPayment(idParam(c), to));
 });
-admin.get('/orders/:id/receipt', async (c) => {
+cafe.get('/orders/:id/receipt', async (c) => {
   const { mime, data } = await orders.getReceipt(idParam(c));
   return c.body(new Uint8Array(data), 200, { 'content-type': mime, 'x-content-type-options': 'nosniff' });
 });
+/** Mahsulot tugab qolsa, ro'yxatdan chiqmasdan bir bosishda o'chirib-yoqish. */
+cafe.patch('/products/:id/available', async (c) => {
+  const { available } = (await c.req.json()) as { available?: unknown };
+  await (await db()).query('UPDATE products SET available = $2 WHERE id = $1', [idParam(c), available === true]);
+  return c.json({ ok: true });
+});
+
+/* ---------- Faqat admin ---------- */
+
+const admin = desk('admin');
+admin.get('/stats', async (c) => c.json(await getStats()));
 
 admin.get('/catalog', async (c) => {
   const [categories, products, banners, promos] = await Promise.all([
@@ -302,13 +336,6 @@ crud('/promos', 'promos', v.promoSchema, {
   oncePerUser: 'once_per_user', expiresAt: 'expires_at', active: 'active',
 });
 
-/** Mahsulot tugab qolsa, ro'yxatdan chiqmasdan bir bosishda o'chirib-yoqish. */
-admin.patch('/products/:id/available', async (c) => {
-  const { available } = (await c.req.json()) as { available?: unknown };
-  await (await db()).query('UPDATE products SET available = $2 WHERE id = $1', [idParam(c), available === true]);
-  return c.json({ ok: true });
-});
-
 admin.post('/categories/order', async (c) => {
   const { ids } = (await c.req.json()) as { ids?: unknown };
   if (!Array.isArray(ids) || !ids.every(Number.isSafeInteger)) throw new UserError('Notoʻgʻri tartib');
@@ -347,16 +374,18 @@ admin.delete('/reviews/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-admin.get('/admins', async (c) => c.json(await listAdmins()));
+admin.get('/team', async (c) => c.json(await getTeam()));
 admin.put('/code', async (c) => {
-  const { code, removeOthers } = await body(c, v.newCodeSchema);
-  await setAdminCode(code, removeOthers ? c.get('user').id : undefined);
+  const { role, code, removeOthers } = await body(c, v.newCodeSchema);
+  await setCode(role, code, removeOthers ? c.get('user').id : undefined);
   return c.json({ ok: true });
 });
-admin.delete('/admins/:id', async (c) => {
-  await removeAdmin(idParam(c));
+admin.delete('/team/:id', async (c) => {
+  await dropRole(idParam(c));
   return c.json({ ok: true });
 });
 
+auth.route('/courier', courier);
+auth.route('/cafe', cafe);
 auth.route('/admin', admin);
 api.route('/', auth);

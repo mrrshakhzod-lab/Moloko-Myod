@@ -80,7 +80,9 @@ export const useShop = create<Store>((set, get) => ({
       const source = get().data ? get().cart : readCart();
       const cart = Object.fromEntries(Object.entries(source).filter(([id]) => known.has(Number(id))));
       saveCart(cart);
-      set({ data, cart, loadError: '' });
+      // Admin ishdan chiqarib yuborgan bo'lsa, bo'sh ish oynasida qolib ketmasin.
+      const kicked = get().tab === 'admin' && !data.me?.role;
+      set({ data, cart, loadError: '', ...(kicked && { tab: 'menu' as const, stack: [] }) });
     } catch (e) {
       if (get().data) get().fail(e);
       else set({ loadError: message(e) });

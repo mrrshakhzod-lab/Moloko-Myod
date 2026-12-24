@@ -19,12 +19,16 @@ npx vercel deploy --prod --yes --token "$VERCEL_TOKEN"
   `curl -X POST https://moloko-myod.vercel.app/api/setup -H "x-setup-secret: <SETUP_SECRET>"`. Bu buyruq tokenni saqlaydi, webhook, menyu tugmasi va bot tavsifini o'rnatadi. Domen almashsa ham shuni qayta bajaring.
 - `SETUP_SECRET` ni Vercel qayta ko'rsatmaydi. Yo'qolgan bo'lsa: `vercel env rm` va `vercel env add SETUP_SECRET production` bilan yangisini qo'ying, deploy qiling va bot tokenini qayta kiriting (eskisi ochilmaydi).
 
-## Admin kodi
+## Rollar va kirish kodlari
 
-- Bot sotiladi, shuning uchun adminlik **faqat kod** bilan beriladi, hech kim o'z-o'zidan admin bo'lmaydi. Kirish: botga `/admin` yozish, tugmani bosish, kodni kiritish (`lib/server/admin-access.ts`).
-- Kodning faqat scrypt izi `secrets` jadvalida turadi. Bitta odamga soatiga 5 ta, hammaga 60 ta urinish.
-- Kodni egasi panelda almashtiradi: «Yana → Adminlar → Kodni oʻzgartirish», u yerda boshqa adminlarni chiqarish ham bor (botni mijozga topshirganda).
-- Kod unutilgan bo'lsa: yuqoridagi `/api/setup` buyrug'iga `-H "x-admin-code: <yangi kod>"` qo'shing.
+- Bot sotiladi, shuning uchun hech kim o'z-o'zidan admin bo'lmaydi: har rolga **alohida kod** (`lib/server/roles.ts`).
+  - `admin`: hammasi. `staff` (kafe xodimi): buyurtmalar, to'lovni tasdiqlash, shirinlik bor-yo'qligi. `courier`: faqat o'zi olgan va hali hech kim olmagan yetkazishlar.
+- Kirish: botga `/admin`, `/xodim` yoki `/kuryer` yozish (uchalasi bir xil), tugmani bosish, kodni kiritish. Rolni kod belgilaydi.
+- Kodlarning faqat scrypt izi `secrets` jadvalida turadi (`admin_code`, `staff_code`, `courier_code`). Bitta odamga soatiga 5 ta, hammaga 60 ta urinish.
+- Kodlar panelda yaratiladi va almashtiriladi: «Yana → Xodimlar». U yerda odamlarni chiqarish ham bor (botni mijozga topshirganda).
+- Admin kodi unutilgan bo'lsa: yuqoridagi `/api/setup` buyrug'iga `-H "x-admin-code: <yangi kod>"` qo'shing.
+- API ruxsatlari yo'l bo'yicha: `/api/admin/*` faqat admin, `/api/cafe/*` admin va xodim, `/api/courier/*` faqat kuryer. Yangi admin amalini `/admin` ga qo'shing, shunda boshqalarga o'zi yopiq bo'ladi.
+- Yetkazish: kafe «Tayyorlashni boshlash»ni bossa, hamma kuryerga xabar boradi. Birinchi «Oldim, yoʻlga chiqdim» bosgan kuryerga yoziladi (`orders.courier_id`), qolganlardan manzil va telefon yashiriladi.
 
 ## Lokal ishga tushirish va sinov
 

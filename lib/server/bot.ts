@@ -1,9 +1,9 @@
 import { statusLabel } from '../shared/pricing.ts';
-import type { OrderStatus } from '../shared/types.ts';
+import type { OrderStatus, Role } from '../shared/types.ts';
 import { getSettings } from './catalog.ts';
 import { db } from './db.ts';
 import { UserError } from './errors.ts';
-import { adminSetPayment, adminSetStatus } from './orders.ts';
+import { cafeSetPayment, cafeSetStatus, courierStep } from './orders.ts';
 import { saveBotToken } from './secrets.ts';
 import { appUrl, esc, forgetUsername, tg, webhookSecret, type TgUser } from './telegram.ts';
 import { touchUser } from './users.ts';
@@ -17,6 +17,8 @@ interface Update {
   };
   callback_query?: { id: string; from: TgUser; data?: string };
 }
+
+const DESK: Record<Role, string> = { admin: '⚙️ Admin panel', staff: '🧁 Xodim oynasi', courier: '🛵 Kuryer oynasi' };
 
 export async function handleUpdate(u: Update): Promise<void> {
   if (u.callback_query) return onCallback(u.callback_query);
@@ -32,21 +34,21 @@ export async function handleUpdate(u: Update): Promise<void> {
     return;
   }
 
-  if (m.text?.trim() === '/admin') {
-    const { isAdmin } = await touchUser(m.from);
+  if (/^\/(admin|xodim|kuryer)$/.test(m.text?.trim() ?? '')) {
+    const { role } = await touchUser(m.from);
     await tg('sendMessage', {
       chat_id: m.chat.id,
-      text: isAdmin ? 'Boshqaruv paneli:' : '🔐 Boshqaruv paneliga kirish uchun tugmani bosing va admin kodini kiriting.',
+      text: role ? 'Ish oynangiz:' : '🔐 Bu boʻlim kafe xodimlari uchun. Tugmani bosib, sizga berilgan kodni kiriting.',
       reply_markup: {
-        inline_keyboard: [[{ text: isAdmin ? '⚙️ Admin panel' : '🔐 Kodni kiritish', web_app: { url: `${appUrl()}/?admin=home` } }]],
+        inline_keyboard: [[{ text: role ? DESK[role] : '🔐 Kodni kiritish', web_app: { url: `${appUrl()}/?admin=home` } }]],
       },
     });
     return;
   }
 
-  const [{ isAdmin }, s] = [await touchUser(m.from), await getSettings()];
+  const [{ role }, s] = [await touchUser(m.from), await getSettings()];
   const keyboard = [[{ text: '🍯 Menyuni ochish', web_app: { url: appUrl() } }]];
-  if (isAdmin) keyboard.push([{ text: '⚙️ Admin panel', web_app: { url: `${appUrl()}/?admin=home` } }]);
+  if (role) keyboard.push([{ text: DESK[role], web_app: { url: `${appUrl()}/?admin=home` } }]);
   await tg('sendMessage', {
     chat_id: m.chat.id,
     text: `Assalomu alaykum, ${esc(m.from.first_name ?? '')}! 🐝\n\n<b>${esc(s.name)}</b> shirinliklariga buyurtma berish uchun menyuni oching.`,
@@ -58,15 +60,19 @@ export async function handleUpdate(u: Update): Promise<void> {
 async function onCallback(q: NonNullable<Update['callback_query']>): Promise<void> {
   let answer = '';
   try {
-    const { isAdmin } = await touchUser(q.from);
-    if (!isAdmin) throw new UserError('Bu tugma faqat adminlar uchun');
+    const { role } = await touchUser(q.from);
     const [kind, id, a, b] = (q.data ?? '').split(':');
-    if (kind === 'pay' && (a === 'paid' || a === 'rejected')) {
-      await adminSetPayment(Number(id), a);
+    const cafe = role === 'admin' || role === 'staff';
+    if (kind === 'cr' ? role !== 'courier' : !cafe) throw new UserError('Bu tugma siz uchun emas');
+    if (kind === 'cr') {
+      const o = await courierStep(Number(id), a, q.from.id);
+      answer = `№${o.id}: ${statusLabel(o.status, o.type)}`;
+    } else if (kind === 'pay' && (a === 'paid' || a === 'rejected')) {
+      await cafeSetPayment(Number(id), a);
       answer = a === 'paid' ? 'Toʻlov tasdiqlandi' : 'Chek rad etildi, mijozga xabar berildi';
     } else if (kind === 'st') {
       const to = b as OrderStatus;
-      const o = await adminSetStatus(Number(id), a as OrderStatus, to, to === 'cancelled' ? 'Kafe qabul qila olmadi' : '');
+      const o = await cafeSetStatus(Number(id), a as OrderStatus, to, to === 'cancelled' ? 'Kafe qabul qila olmadi' : '');
       answer = to === 'cancelled' ? 'Buyurtma rad etildi' : `№${o.id}: ${statusLabel(to, o.type)}`;
     }
   } catch (e) {

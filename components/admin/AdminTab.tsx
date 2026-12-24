@@ -41,7 +41,7 @@ export function AdminTab() {
           { value: 'more', label: 'Yana' },
         ]}
       />
-      {section === 'orders' && <AdminOrders />}
+      {section === 'orders' && <CafeOrders />}
       {section === 'products' && <AdminProducts />}
       {section === 'stats' && <AdminStats />}
       {section === 'more' && <More />}
@@ -131,16 +131,16 @@ function SetupHints() {
 
 type Group = 'new' | 'active' | 'done' | 'cancelled';
 
-function AdminOrders() {
+export function CafeOrders() {
   const [group, setGroup] = useState<Group>('new');
   const open = useShop((s) => s.open);
-  const { data, error, reload } = useLoad<Order[]>(`/admin/orders?group=${group}`, 10_000);
+  const { data, error, reload } = useLoad<Order[]>(`/cafe/orders?group=${group}`, 10_000);
   const [older, setOlder] = useState<{ group: Group; list: Order[]; end: boolean }>({ group: 'new', list: [], end: false });
   const more = older.group === group ? older : { group, list: [], end: false };
   const all = [...(data ?? []), ...more.list];
   const paged = group === 'done' || group === 'cancelled';
   async function loadMore() {
-    const next = await api.get<Order[]>(`/admin/orders?group=${group}&before=${all[all.length - 1].id}`);
+    const next = await api.get<Order[]>(`/cafe/orders?group=${group}&before=${all[all.length - 1].id}`);
     setOlder({ group, list: [...more.list, ...next], end: next.length < 30 });
   }
   const titles: Record<Group, string> = { new: 'Yangi', active: 'Jarayonda', done: 'Yakunlangan', cancelled: 'Bekor' };
@@ -195,8 +195,41 @@ function AdminOrders() {
   );
 }
 
+/** Bosilishi bilan o'zgaradi, server rad etsa joyiga qaytadi. */
+export function AvailableToggle({ product: p, onChange }: { product: Product; onChange?: (available: boolean) => void }) {
+  const [shown, setShown] = useState<boolean | null>(null);
+  const available = shown ?? p.available;
+  async function set(next: boolean) {
+    const { load, fail } = useShop.getState();
+    setShown(next);
+    try {
+      await api.patch(`/cafe/products/${p.id}/available`, { available: next });
+      onChange?.(next);
+      await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setShown(null);
+    }
+  }
+  return (
+    <label className="toggle bare">
+      <input
+        type="checkbox"
+        role="switch"
+        checked={available}
+        disabled={shown !== null}
+        aria-label={`${p.name}: sotuvda bor`}
+        onChange={(e) => set(e.target.checked)}
+      />
+      <i aria-hidden="true" />
+      <small>{available ? 'Bor' : 'Tugagan'}</small>
+    </label>
+  );
+}
+
 function AdminProducts() {
-  const { open, fail } = useShop.getState();
+  const { open } = useShop.getState();
   const version = useShop((s) => s.data); // mahsulot saqlangach ro'yxat yangilansin
   const { data, setData, error, reload } = useLoad<Catalog>('/admin/catalog');
   const [seen, setSeen] = useState(version);
@@ -207,18 +240,8 @@ function AdminProducts() {
   }
   if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
   const list = data.products.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
-  async function setAvailable(p: Product, available: boolean) {
-    const apply = (v: boolean) =>
-      setData((d) => d && { ...d, products: d.products.map((x) => (x.id === p.id ? { ...x, available: v } : x)) });
-    apply(available);
-    try {
-      await api.patch(`/admin/products/${p.id}/available`, { available });
-      void useShop.getState().load();
-    } catch (e) {
-      apply(!available);
-      fail(e);
-    }
-  }
+  const apply = (p: Product, available: boolean) =>
+    setData((d) => d && { ...d, products: d.products.map((x) => (x.id === p.id ? { ...x, available } : x)) });
   const groups = [
     ...data.categories.map((c) => ({ key: c.id, name: c.active ? c.name : `${c.name} (yashirin)`, items: list.filter((p) => p.categoryId === c.id) })),
     { key: 0, name: 'Boʻlimsiz (mijozga koʻrinmaydi)', items: list.filter((p) => p.categoryId === null) },
@@ -260,17 +283,7 @@ function AdminProducts() {
                     </span>
                   </span>
                 </button>
-                <label className="toggle bare">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={p.available}
-                    aria-label={`${p.name}: sotuvda bor`}
-                    onChange={(e) => setAvailable(p, e.target.checked)}
-                  />
-                  <i aria-hidden="true" />
-                  <small>{p.available ? 'Bor' : 'Tugagan'}</small>
-                </label>
+                <AvailableToggle product={p} onChange={(v) => apply(p, v)} />
               </li>
             ))}
           </ul>
@@ -336,7 +349,7 @@ function More() {
     { page: { name: 'admin-banners' }, icon: <Images size={22} />, title: 'Aksiyalar', text: 'Bosh sahifadagi eʼlonlar' },
     { page: { name: 'admin-promos' }, icon: <TicketPercent size={22} />, title: 'Promokodlar', text: 'Chegirma kodlari' },
     { page: { name: 'admin-reviews' }, icon: <MessageSquareText size={22} />, title: 'Baho va sharhlar', text: 'Mijozlar fikri' },
-    { page: { name: 'admin-team' }, icon: <Users size={22} />, title: 'Adminlar', text: 'Kirish kodi va xodimlar' },
+    { page: { name: 'admin-team' }, icon: <Users size={22} />, title: 'Xodimlar', text: 'Adminlar, kafe xodimlari, kuryerlar va kirish kodlari' },
   ];
   return (
     <ul className="more-list">

@@ -1,10 +1,10 @@
 'use client';
 
-import { ArrowLeft, Heart, Home, LayoutDashboard, ReceiptText, ShoppingBag, Store } from 'lucide-react';
+import { ArrowLeft, Bike, ChefHat, Heart, Home, LayoutDashboard, ReceiptText, ShoppingBag, Store } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { money } from '@/lib/shared/format';
-import type { Me } from '@/lib/shared/types';
+import type { Me, Role } from '@/lib/shared/types';
 import { cartLines, cartSubtotal, useShop, type Page, type Tab } from '@/lib/client/store';
 import { startTelegram, tg } from '@/lib/client/tg';
 import { Cafe } from './Cafe';
@@ -17,6 +17,8 @@ import { ProductPage } from './ProductPage';
 import { Button } from './ui';
 
 const AdminTab = dynamic(() => import('./admin/AdminTab').then((m) => m.AdminTab), { ssr: false });
+const StaffTab = dynamic(() => import('./admin/StaffTab').then((m) => m.StaffTab), { ssr: false });
+const CourierTab = dynamic(() => import('./admin/CourierTab').then((m) => m.CourierTab), { ssr: false });
 const AdminPage = dynamic(() => import('./admin/AdminPage').then((m) => m.AdminPage), { ssr: false });
 
 /** Bot tugmalari ?order=1001, ?admin=1001 yoki ?admin=home bilan ochadi. */
@@ -27,12 +29,13 @@ function readDeepLink(me: Me | null) {
   if (order) {
     setTab('orders');
     open({ name: 'order', id: order });
-  } else if (q.has('admin') && me && !me.isAdmin) {
+  } else if (q.has('admin') && me && !me.role) {
     open({ name: 'admin-login' });
-  } else if (q.has('admin') && me) {
+  } else if (me?.role && (q.has('admin') || me.role !== 'admin')) {
+    // Xodim va kuryerga ilova doim ish oynasidan ochiladi.
     setTab('admin');
     const id = Number(q.get('admin'));
-    if (id) open({ name: 'admin-order', id });
+    if (id && me.role !== 'courier') open({ name: 'admin-order', id });
   }
   if (q.size) history.replaceState(null, '', location.pathname + location.hash);
 }
@@ -83,12 +86,17 @@ function PageLayer({ page, top }: { page: Page; top: boolean }) {
   );
 }
 
+const DESKS: Record<Role, { label: string; icon: typeof Home; Desk: ComponentType }> = {
+  admin: { label: 'Boshqaruv', icon: LayoutDashboard, Desk: AdminTab },
+  staff: { label: 'Xodim', icon: ChefHat, Desk: StaffTab },
+  courier: { label: 'Kuryer', icon: Bike, Desk: CourierTab },
+};
+
 const TABS: { id: Tab; label: string; icon: typeof Home }[] = [
   { id: 'menu', label: 'Menyu', icon: Home },
   { id: 'favorites', label: 'Sevimlilar', icon: Heart },
   { id: 'orders', label: 'Buyurtmalar', icon: ReceiptText },
   { id: 'cafe', label: 'Kafe', icon: Store },
-  { id: 'admin', label: 'Boshqaruv', icon: LayoutDashboard },
 ];
 
 export function App() {
@@ -143,6 +151,8 @@ export function App() {
   const lines = cartLines(data, cart);
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const activeOrders = data.me?.activeOrders ?? 0;
+  const desk = data.me?.role ? DESKS[data.me.role] : null;
+  const tabs = desk ? [...TABS, { id: 'admin' as const, label: desk.label, icon: desk.icon }] : TABS;
   return (
     <>
       <div inert={stack.length > 0}>
@@ -150,7 +160,7 @@ export function App() {
         {tab === 'favorites' && <Favorites />}
         {tab === 'orders' && <OrdersTab />}
         {tab === 'cafe' && <Cafe />}
-        {tab === 'admin' && data.me?.isAdmin && <AdminTab />}
+        {tab === 'admin' && desk && <desk.Desk />}
         <div className="dock">
           {count > 0 && (tab === 'menu' || tab === 'favorites') && (
             <button type="button" className="cart-bar" onClick={() => open({ name: 'cart' })}>
@@ -163,7 +173,7 @@ export function App() {
             </button>
           )}
           <nav className="tabs" aria-label="Asosiy menyu">
-            {TABS.filter((t) => t.id !== 'admin' || data.me?.isAdmin).map(({ id, label, icon: Icon }) => (
+            {tabs.map(({ id, label, icon: Icon }) => (
               <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
                 <span className="tab-icon">
                   <Icon size={22} strokeWidth={tab === id ? 2.3 : 1.8} />

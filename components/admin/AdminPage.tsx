@@ -1,10 +1,10 @@
 'use client';
 
-import { ArrowDown, ArrowUp, KeyRound, LogOut, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, KeyRound, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { dateTime, dayMonth, km, money, prettyCard, prettyPhone } from '@/lib/shared/format';
 import { actionLabel, deliveryFee, nextStatus } from '@/lib/shared/pricing';
-import type { Banner, Category, Order, OrderStatus, Product, Promo, Review, Settings } from '@/lib/shared/types';
+import type { Banner, Category, Order, OrderStatus, Product, Promo, Review, Role, Settings, Team as TeamData } from '@/lib/shared/types';
 import { api, message } from '@/lib/client/api';
 import { useShop, type Page } from '@/lib/client/store';
 import { confirmDialog, haptic, openExternal, tg } from '@/lib/client/tg';
@@ -15,6 +15,7 @@ import {
   ActionBar, Button, Empty, Field, ImageField, Loading, LoadError, NumberField, Segmented, Sheet, TextArea, Toggle, useLoad,
 } from '../ui';
 import type { Catalog } from './AdminTab';
+import { LeaveButton } from './LeaveButton';
 
 export function AdminPage({ page }: { page: Page }) {
   switch (page.name) {
@@ -81,7 +82,7 @@ function Receipt({ id }: { id: number }) {
   useEffect(() => {
     let made: string | undefined;
     let gone = false;
-    api.blob(`/admin/orders/${id}/receipt`).then(
+    api.blob(`/cafe/orders/${id}/receipt`).then(
       (b) => {
         if (gone) return;
         made = URL.createObjectURL(b);
@@ -99,21 +100,21 @@ function Receipt({ id }: { id: number }) {
 }
 
 function AdminOrder({ id }: { id: number }) {
-  const { data: o, setData, error, reload } = useLoad<Order>(`/admin/orders/${id}`, 15_000);
+  const { data: o, setData, error, reload } = useLoad<Order>(`/cafe/orders/${id}`, 15_000);
   const { busy, run } = useAction();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   if (!o) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
   const next = nextStatus(o.status, o.type);
   const move = (to: OrderStatus, why = '') =>
-    run(async () => setData(await api.post<Order>(`/admin/orders/${id}/status`, { from: o.status, to, reason: why }))).then(
+    run(async () => setData(await api.post<Order>(`/cafe/orders/${id}/status`, { from: o.status, to, reason: why }))).then(
       (ok) => {
         if (!ok) void reload();
         return ok;
       },
     );
   const pay = (to: 'paid' | 'rejected') =>
-    run(async () => setData(await api.post<Order>(`/admin/orders/${id}/payment/${to}`)), to === 'paid' ? 'Toʻlov tasdiqlandi' : 'Mijozga xabar berildi');
+    run(async () => setData(await api.post<Order>(`/cafe/orders/${id}/payment/${to}`)), to === 'paid' ? 'Toʻlov tasdiqlandi' : 'Mijozga xabar berildi');
   return (
     <>
       <Head title={`Buyurtma №${o.id}`}>
@@ -144,6 +145,7 @@ function AdminOrder({ id }: { id: number }) {
           <p>
             <strong>{o.address}</strong>
             <span className="muted">{[o.details, `≈ ${km(o.distanceKm ?? 0)}`].filter(Boolean).join(', ')}</span>
+            {o.courierName && <span>Kuryer: {o.courierName}</span>}
           </p>
           <button
             type="button"
@@ -635,7 +637,7 @@ function Reviews() {
   );
 }
 
-/* ---------- Adminlar ---------- */
+/* ---------- Xodimlar va kodlar ---------- */
 
 export function AdminLogin() {
   const [code, setCode] = useState('');
@@ -645,7 +647,7 @@ export function AdminLogin() {
     setBusy(true);
     setError('');
     try {
-      await api.post('/admin-login', { code });
+      await api.post('/login', { code });
       await refreshShop();
       haptic.ok();
       useShop.getState().setTab('admin');
@@ -667,10 +669,10 @@ export function AdminLogin() {
       <div className="empty-icon">
         <KeyRound size={34} />
       </div>
-      <h1>Boshqaruv paneli</h1>
-      <p className="muted">Kodni bir marta kiritasiz, keyin panel shu Telegram akkauntda ochiq turadi.</p>
+      <h1>Xodimlar uchun kirish</h1>
+      <p className="muted">Kodni bir marta kiritasiz, keyin ish oynangiz shu Telegram akkauntda ochiq turadi.</p>
       <Field
-        label="Admin kodi"
+        label="Kirish kodi"
         value={code}
         error={error}
         autoFocus
@@ -691,80 +693,99 @@ export function AdminLogin() {
   );
 }
 
+const TEAM: { role: Role; title: string; text: string; one: string; command: string; others: string }[] = [
+  {
+    role: 'admin', title: 'Adminlar', one: 'Admin', command: '/admin', others: 'Boshqa adminlarni chiqarish',
+    text: 'Hammasini koʻradi va oʻzgartiradi: savdo, narxlar, sozlamalar, kodlar.',
+  },
+  {
+    role: 'staff', title: 'Kafe xodimlari', one: 'Xodim', command: '/xodim', others: 'Hozirgi xodimlarni chiqarish',
+    text: 'Buyurtmalarni qabul qiladi va shirinlik tugaganini belgilaydi. Savdo va sozlamalarni koʻrmaydi.',
+  },
+  {
+    role: 'courier', title: 'Kuryerlar', one: 'Kuryer', command: '/kuryer', others: 'Hozirgi kuryerlarni chiqarish',
+    text: 'Faqat yetkaziladigan buyurtmalarni koʻradi va yetkazganini belgilaydi.',
+  },
+];
+
+/** Tayyor kod taklif qilinadi: o'ylab topilgan kodlar odatda oson topiladi. O va 0, I va 1 kabi o'xshashlar yo'q. */
+function suggestCode(role: Role): string {
+  const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const random = [...crypto.getRandomValues(new Uint32Array(8))].map((n) => letters[n % letters.length]).join('');
+  return `${{ admin: 'MYOD', staff: 'XODIM', courier: 'KURYER' }[role]}-${random.slice(0, 4)}-${random.slice(4)}`;
+}
+
 function Team() {
-  const { data, error, reload } = useLoad<{ id: number; firstName: string; username: string | null }[]>('/admin/admins');
+  const { data, error, reload } = useLoad<TeamData>('/admin/team');
   const me = useShop((s) => s.data!.me!.id);
+  const bot = useShop((s) => s.data!.botUsername);
   const { busy, run } = useAction();
-  const [edit, setEdit] = useState<{ code: string; removeOthers: boolean } | null>(null);
+  const [edit, setEdit] = useState<{ role: Role; code: string; removeOthers: boolean; saved: boolean } | null>(null);
+  if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
+  const team = TEAM.find((t) => t.role === edit?.role);
+  const invite = edit && team ? `1. @${bot} botini oching va Start ni bosing\n2. ${team.command} deb yozing\n3. Kodni kiriting: ${edit.code.trim()}` : '';
+
   async function saveCode() {
+    if (!edit) return;
+    const { role, code, removeOthers } = edit;
     const ok = await run(async () => {
-      await api.put('/admin/code', edit);
+      await api.put('/admin/code', { role, code, removeOthers });
       await reload();
-    }, 'Yangi kod saqlandi');
-    if (ok) setEdit(null);
+    });
+    if (ok) setEdit({ ...edit, saved: true });
   }
-  async function leave() {
-    if (!(await confirmDialog('Paneldan chiqasizmi? Yangi buyurtmalar sizga kelmaydi. Qayta kirish uchun kod kerak boʻladi.'))) return;
+  async function remove(p: TeamData['people'][number]) {
+    const warn = `${p.firstName || 'Bu odam'} chiqarib yuborilsinmi? U kodni bilsa, qayta kira oladi, shuning uchun keyin kodni ham oʻzgartiring.`;
+    if (!(await confirmDialog(warn))) return;
     await run(async () => {
-      await api.del(`/admin/admins/${me}`);
-      useShop.getState().setTab('menu');
-      await refreshShop();
+      await api.del(`/admin/team/${p.id}`);
+      await reload();
     });
   }
-  if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
   return (
     <>
-      <Head title="Adminlar" />
-      <p className="muted">Yangi buyurtmalar shu odamlarga keladi.</p>
-      <ul className="rows">
-        {data.map((a) => (
-          <li key={a.id}>
-            <span>
-              <strong>
-                {a.firstName || 'Ismsiz'}
-                {a.id === me && ' (siz)'}
-              </strong>
-              {a.username && <span className="muted">@{a.username}</span>}
-            </span>
-            {a.id !== me && (
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`${a.firstName}: adminlikdan olish`}
-                onClick={async () => {
-                  if (!(await confirmDialog(`${a.firstName} chiqarib yuborilsinmi? U kodni bilsa, qayta kira oladi, shuning uchun keyin kodni ham oʻzgartiring.`))) return;
-                  await run(async () => {
-                    await api.del(`/admin/admins/${a.id}`);
-                    await reload();
-                  });
-                }}
-              >
-                <Trash2 size={18} />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <section className="panel">
-        <strong>Yangi admin qoʻshish</strong>
-        <p className="muted">
-          Xodim botga <b>/admin</b> deb yozadi va admin kodini kiritadi. Kodni faqat ishongan odamingizga ayting.
-        </p>
-      </section>
-      <div className="stack">
-        <Button icon={<KeyRound size={18} />} onClick={() => setEdit({ code: '', removeOthers: false })}>
-          Kodni oʻzgartirish
-        </Button>
-        <Button kind="danger" icon={<LogOut size={18} />} onClick={leave} disabled={busy}>
-          Paneldan chiqish
-        </Button>
-      </div>
-      {edit && (
-        <Sheet title="Yangi admin kodi" onClose={() => setEdit(null)}>
+      <Head title="Xodimlar" />
+      {TEAM.map((t) => {
+        const people = data.people.filter((p) => p.role === t.role);
+        const hasCode = data.codes.includes(t.role);
+        return (
+          <section key={t.role} className="team" aria-label={t.title}>
+            <h2>{t.title}</h2>
+            <p className="muted">{t.text}</p>
+            <ul className="rows">
+              {people.map((p) => (
+                <li key={p.id}>
+                  <span>
+                    <strong>
+                      {p.firstName || 'Ismsiz'}
+                      {p.id === me && ' (siz)'}
+                    </strong>
+                    {p.username && <span className="muted">@{p.username}</span>}
+                  </span>
+                  {p.id !== me && (
+                    <button type="button" className="icon-btn" aria-label={`${p.firstName}: chiqarib yuborish`} disabled={busy} onClick={() => remove(p)}>
+                      <Trash2 size={18} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <Button
+              kind={hasCode ? 'soft' : 'primary'}
+              icon={<KeyRound size={18} />}
+              onClick={() => setEdit({ role: t.role, code: suggestCode(t.role), removeOthers: false, saved: false })}
+            >
+              {hasCode ? `${t.one} kodini oʻzgartirish` : `${t.one} kodini yaratish`}
+            </Button>
+          </section>
+        );
+      })}
+      <LeaveButton />
+      {edit && team && !edit.saved && (
+        <Sheet title={`${team.one} kodi`} onClose={() => setEdit(null)}>
           <Field
             label="Yangi kod"
-            placeholder="Masalan: ASAL-7K4Q-92"
-            hint="Kamida 8 ta belgi, harf va raqam aralash. Yozib qoʻying: kod keyin hech qayerda koʻrsatilmaydi."
+            hint="Tayyor kodni qoldiring yoki oʻzingiznikini yozing: kamida 8 ta belgi, harf va raqam aralash."
             value={edit.code}
             maxLength={64}
             autoCapitalize="characters"
@@ -772,14 +793,34 @@ function Team() {
             spellCheck={false}
             onChange={(e) => setEdit({ ...edit, code: e.target.value })}
           />
-          <Toggle
-            label="Boshqa adminlarni chiqarish"
-            hint="Botni yangi egasiga topshirganda yoqing"
-            checked={edit.removeOthers}
-            onChange={(removeOthers) => setEdit({ ...edit, removeOthers })}
-          />
+          {data.people.some((p) => p.role === edit.role && p.id !== me) && (
+            <Toggle
+              label={team.others}
+              hint={edit.role === 'admin' ? 'Botni yangi egasiga topshirganda yoqing' : 'Ular faqat yangi kod bilan qayta kiradi'}
+              checked={edit.removeOthers}
+              onChange={(removeOthers) => setEdit({ ...edit, removeOthers })}
+            />
+          )}
           <Button onClick={saveCode} busy={busy} disabled={edit.code.replace(/[\s-]/g, '').length < 8}>
             Saqlash
+          </Button>
+        </Sheet>
+      )}
+      {edit && team && edit.saved && (
+        <Sheet title="Kod saqlandi" onClose={() => setEdit(null)}>
+          <p className="big-code">{edit.code.trim().toUpperCase()}</p>
+          <p className="muted">Hozir yozib oling: keyin kod hech qayerda koʻrsatilmaydi. Uni faqat ishongan odamingizga bering.</p>
+          <p className="invite">{invite}</p>
+          <Button
+            icon={<Copy size={18} />}
+            onClick={() =>
+              navigator.clipboard.writeText(invite).then(
+                () => useShop.getState().notify('Nusxa olindi, endi yuborishingiz mumkin'),
+                () => useShop.getState().notify('Nusxa olib boʻlmadi, qoʻlda yozib oling', 'error'),
+              )
+            }
+          >
+            Yoʻriqnomadan nusxa olish
           </Button>
         </Sheet>
       )}
