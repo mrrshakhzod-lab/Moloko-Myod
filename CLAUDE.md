@@ -5,6 +5,7 @@ Shirinliklar kafesi uchun buyurtma va yetkazib berish ilovasi. Egasi dasturchi e
 ## Deploy
 
 - Vercel loyihasi nomi: **`moloko-myod`**, manzil: https://moloko-myod.vercel.app
+- Telegram bot: **@moloko_myod_bot**, Vercel akkaunti: `shaxzod7`
 - Hamma o'zgarish sinovdan o'tgach production'ga chiqariladi:
 
 ```bash
