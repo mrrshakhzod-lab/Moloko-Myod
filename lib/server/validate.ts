@@ -102,6 +102,7 @@ export const promoSchema = z
 export const settingsSchema = z
   .object({
     name: required(40, 'Kafe nomini yozing'),
+    branch: text(20),
     about: text(120),
     phone,
     address: required(200, 'Kafe manzilini yozing'),

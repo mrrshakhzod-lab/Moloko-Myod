@@ -22,6 +22,7 @@ export interface Team {
 
 export interface Settings {
   name: string;
+  branch: string; // filial nomi, '' = filialsiz
   about: string;
   phone: string;
   address: string;

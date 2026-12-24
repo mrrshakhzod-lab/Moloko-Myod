@@ -3,10 +3,12 @@ import '@fontsource-variable/onest/wght.css';
 import 'leaflet/dist/leaflet.css';
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
+import { cafeName } from '@/lib/shared/format';
+import { DEFAULT_SETTINGS } from '@/lib/server/seed';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Moloko Myod',
+  title: cafeName(DEFAULT_SETTINGS),
   description: 'Premium shirinliklar: buyurtma va yetkazib berish',
 };
 

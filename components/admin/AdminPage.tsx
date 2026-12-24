@@ -881,6 +881,7 @@ function SettingsForm() {
       <section className="block">
         <h2>Kafe</h2>
         <Field label="Nomi" value={f.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} />
+        <Field label="Filial" placeholder="Vobkent" hint="Logotip ostida va bot nomida koʻrinadi. Filial boʻlmasa, boʻsh qoldiring" value={f.branch} maxLength={20} onChange={(e) => set({ branch: e.target.value })} />
         <Field label="Qisqa tavsif" value={f.about} maxLength={120} onChange={(e) => set({ about: e.target.value })} />
         <Field label="Telefon" type="tel" placeholder="+998 90 123 45 67" value={f.phone} maxLength={20} onChange={(e) => set({ phone: e.target.value })} />
         <Field label="Manzil" value={f.address} maxLength={200} onChange={(e) => set({ address: e.target.value })} />

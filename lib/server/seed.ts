@@ -4,12 +4,13 @@ import type { Settings } from '../shared/types.ts';
 /** Namuna qiymatlar: hammasi admin panelda o'zgartiriladi. */
 export const DEFAULT_SETTINGS: Settings = {
   name: 'Moloko Myod',
+  branch: 'Vobkent',
   about: 'Premium shirinliklar kafesi',
   phone: '+998000000000',
-  address: 'Namuna koʻchasi, 1-uy',
+  address: 'Vobkent, Namuna koʻchasi, 1-uy',
   landmark: 'Markaziy bogʻ yonida',
-  lat: 41.311081,
-  lng: 69.240562,
+  lat: 40.0198,
+  lng: 64.5228,
   openTime: '09:00',
   closeTime: '22:00',
   accepting: true,

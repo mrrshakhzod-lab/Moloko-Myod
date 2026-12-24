@@ -46,3 +46,12 @@ export function dayMonth(ymd: string): string {
 export function km(n: number): string {
   return `${String(n).replace('.', ',')}${NBSP}km`;
 }
+
+export function cafeName(s: { name: string; branch: string }): string {
+  return s.branch ? `${s.name} ${s.branch}` : s.name;
+}
+
+/** Yetkazish chegarasi. Brendning filiallari ko'p, shuning uchun qaysi filialdan ekani aytiladi. */
+export function deliveryLimit(s: { branch: string; maxKm: number }): string {
+  return `${s.branch ? `${s.branch} filialidan faqat` : 'Faqat'} ${km(s.maxKm)} gacha yetkazamiz`;
+}

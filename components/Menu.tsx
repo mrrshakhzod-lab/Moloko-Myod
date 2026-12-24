@@ -7,7 +7,7 @@ import { isOpenAt } from '@/lib/shared/pricing';
 import type { Banner, Product } from '@/lib/shared/types';
 import { useShop } from '@/lib/client/store';
 import { haptic } from '@/lib/client/tg';
-import { Logo } from './Logo';
+import { Sign } from './Sign';
 import { Button, Empty, FavButton, Stepper } from './ui';
 
 export function Photo({ src, alt = '' }: { src: string | null; alt?: string }) {
@@ -147,11 +147,7 @@ export function Menu() {
 
   return (
     <main className="view">
-      <header className="sign">
-        <h1>
-          <Logo />
-        </h1>
-      </header>
+      <Sign />
       <p className={`open-state${openNow ? '' : ' closed'}`}>
         <i aria-hidden="true" />
         {openNow

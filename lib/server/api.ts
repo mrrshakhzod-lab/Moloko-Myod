@@ -3,8 +3,9 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { after } from 'next/server';
 import type { z } from 'zod';
+import { cafeName } from '../shared/format.ts';
 import type { Bootstrap, Order, Role } from '../shared/types.ts';
-import { handleUpdate, setupBot } from './bot.ts';
+import { handleUpdate, setupBot, syncProfile } from './bot.ts';
 import { getSettings, listBanners, listCategories, listProducts, listPromos, listReviews } from './catalog.ts';
 import { db, transaction } from './db.ts';
 import { UserError } from './errors.ts';
@@ -357,8 +358,12 @@ admin.delete('/samples', async (c) => {
 
 admin.put('/settings', async (c) => {
   const data = { ...(await body(c, v.settingsSchema)), configured: true };
+  const before = await getSettings();
   await (await db()).query('UPDATE settings SET data = $1 WHERE id = 1', [data]);
-  return c.json(await getSettings());
+  const saved = await getSettings();
+  if (cafeName(before) !== cafeName(saved) || before.about !== saved.about)
+    after(() => syncProfile(saved).catch((e) => console.error('bot tavsifi:', String(e))));
+  return c.json(saved);
 });
 admin.post('/accepting', async (c) => {
   const { accepting } = (await c.req.json()) as { accepting?: unknown };

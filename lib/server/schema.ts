@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { seed } from './seed.ts';
 
-const VERSION = 4;
+const VERSION = 5;
 
 const DDL = `
 CREATE TABLE settings (
@@ -177,6 +177,14 @@ export async function migrate(pool: pg.Pool): Promise<void> {
       await client.query('ALTER TABLE users DROP COLUMN is_admin');
       await client.query('ALTER TABLE orders ADD COLUMN courier_id bigint REFERENCES users(id)');
       await client.query('CREATE INDEX orders_courier_idx ON orders (courier_id) WHERE courier_id IS NOT NULL');
+    }
+    if (current >= 1 && current < 5) {
+      // Bot Vobkent filiali uchun: kafe hali o'z manzilini kiritmagan bo'lsa, namuna joy ham Vobkentda tursin.
+      await client.query(
+        `UPDATE settings SET data = data || '{"branch": "Vobkent"}' ||
+                CASE WHEN (data->>'configured')::boolean THEN '{}'::jsonb
+                     ELSE '{"address": "Vobkent, Namuna koʻchasi, 1-uy", "lat": 40.0198, "lng": 64.5228}' END`,
+      );
     }
     if (current < VERSION) {
       await client.query('INSERT INTO schema_version VALUES ($1)', [VERSION]);

@@ -4,19 +4,15 @@ import { Bike, Clock, MapPin, Phone, Store } from 'lucide-react';
 import { km, money, prettyPhone } from '@/lib/shared/format';
 import { useShop } from '@/lib/client/store';
 import { openExternal } from '@/lib/client/tg';
-import { Logo } from './Logo';
 import { MapPreview } from './MapView';
+import { Sign } from './Sign';
 import { Button } from './ui';
 
 export function Cafe() {
   const s = useShop((st) => st.data!.settings);
   return (
     <main className="view">
-      <header className="sign">
-        <h1>
-          <Logo />
-        </h1>
-      </header>
+      <Sign />
       {s.about && <p className="cafe-about">{s.about}</p>}
       <ul className="cafe-facts">
         <li>

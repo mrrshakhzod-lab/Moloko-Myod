@@ -225,6 +225,25 @@ dd {
   max-width: 380px;
   margin: 0 auto;
 }
+.sign .branch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 2px;
+  color: #7a4f0b;
+  font: 700 14px/1.3 'Onest Variable', sans-serif;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.sign .branch::before,
+.sign .branch::after {
+  content: '';
+  width: 44px;
+  height: 2px;
+  border-radius: 2px;
+  background: #c8973a;
+}
 .open-state {
   display: flex;
   align-items: center;

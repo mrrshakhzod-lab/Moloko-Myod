@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 
 const calls = [];
 let messageId = 100;
+let botName = 'Eski nom';
 createServer((req, res) => {
   const chunks = [];
   req.on('data', (c) => chunks.push(c));
@@ -15,8 +16,9 @@ createServer((req, res) => {
     const json = (req.headers['content-type'] ?? '').includes('json');
     const body = json ? JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') : { multipart: raw.length };
     calls.push({ method, body });
+    if (method === 'setMyName') botName = body.name;
     const result =
-      method === 'getMe' ? { username: 'local_test_bot' } : method.startsWith('send') ? { message_id: ++messageId } : true;
+      method === 'getMe' ? { username: 'local_test_bot' } : method === 'getMyName' ? { name: botName } : method.startsWith('send') ? { message_id: ++messageId } : true;
     res.end(JSON.stringify({ ok: true, result }));
   });
 }).listen(Number(process.env.MOCK_PORT ?? 4010));

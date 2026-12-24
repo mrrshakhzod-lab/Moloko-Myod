@@ -2,7 +2,7 @@
 
 import { Banknote, Bike, CreditCard, MapPin, Phone, Store } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { groupDigits, km, money, normalizePhone, prettyPhone } from '@/lib/shared/format';
+import { deliveryLimit, groupDigits, km, money, normalizePhone, prettyPhone } from '@/lib/shared/format';
 import { deliveryFee, inDeliveryZone, roadKm } from '@/lib/shared/pricing';
 import type { Order, OrderType, PaymentMethod } from '@/lib/shared/types';
 import { api, ApiError } from '@/lib/client/api';
@@ -82,7 +82,7 @@ export function CheckoutPage({ picking, setPicking }: { picking: boolean; setPic
     const next: Record<string, string> = {};
     if (type === 'delivery') {
       if (!point) next.point = 'Xaritada joyingizni belgilang';
-      else if (!inZone) next.point = `Bu joy uzoq, faqat ${km(s.maxKm)} gacha yetkazamiz`;
+      else if (!inZone) next.point = `Bu joy uzoq. ${deliveryLimit(s)}`;
       if (!address.trim()) next.address = 'Koʻcha va uy raqamini yozing';
     }
     if (!name.trim()) next.name = 'Ismingizni yozing';
@@ -186,6 +186,7 @@ export function CheckoutPage({ picking, setPicking }: { picking: boolean; setPic
           <div className="pickup-info">
             <MapPin size={20} />
             <p>
+              {s.branch && <span className="muted">{s.branch} filiali</span>}
               <strong>{s.address}</strong>
               {s.landmark && <span className="muted">{s.landmark}</span>}
               <span className="muted">

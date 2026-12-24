@@ -2,6 +2,8 @@
 
 Shirinliklar kafesi uchun buyurtma va yetkazib berish ilovasi. Egasi dasturchi emas: u bilan oddiy o'zbek tilida, texnik atamalarsiz gaplashing, biror narsa kerak bo'lsa qadamma-qadam qo'llanma bering. Ilovadagi barcha matnlar o'zbekcha (lotin, `ʻ` va `ʼ` belgilari bilan).
 
+Brendning filiallari ko'p, bu bot faqat **Vobkent** filiali uchun. Filial nomi panelda («Kafe maʼlumotlari → Filial», `settings.branch`), logotip ostida, bot nomi va tavsifida chiqadi. Boshqa filialga alohida bot, alohida Vercel loyihasi va baza kerak: `lib/server/seed.ts` dagi `branch`, manzil va joylashuvni almashtiring.
+
 ## Deploy
 
 - Vercel loyihasi nomi: **`moloko-myod`**, manzil: https://moloko-myod.vercel.app

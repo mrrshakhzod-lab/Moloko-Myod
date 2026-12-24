@@ -18,6 +18,8 @@ async function buyerFlow() {
   const { page, errors } = await phone(browser, buyer);
   await page.waitForSelector('.card');
   await page.waitForTimeout(400);
+  await page.getByRole('heading', { name: 'Moloko Myod Vobkent' }).waitFor();
+  assert.equal(await page.title(), 'Moloko Myod Vobkent');
   await shot(page, '01-menyu');
   await noOverflow(page, 'menyu');
   await page.getByRole('button', { name: 'Pirojniylar' }).click();

@@ -1,5 +1,6 @@
+import { cafeName } from '../shared/format.ts';
 import { statusLabel } from '../shared/pricing.ts';
-import type { OrderStatus, Role } from '../shared/types.ts';
+import type { OrderStatus, Role, Settings } from '../shared/types.ts';
 import { getSettings } from './catalog.ts';
 import { db } from './db.ts';
 import { UserError } from './errors.ts';
@@ -51,7 +52,7 @@ export async function handleUpdate(u: Update): Promise<void> {
   if (role) keyboard.push([{ text: DESK[role], web_app: { url: `${appUrl()}/?admin=home` } }]);
   await tg('sendMessage', {
     chat_id: m.chat.id,
-    text: `Assalomu alaykum, ${esc(m.from.first_name ?? '')}! 🐝\n\n<b>${esc(s.name)}</b> shirinliklariga buyurtma berish uchun menyuni oching.`,
+    text: `Assalomu alaykum, ${esc(m.from.first_name ?? '')}! 🐝\n\n<b>${esc(cafeName(s))}</b> shirinliklariga buyurtma berish uchun menyuni oching.`,
     parse_mode: 'HTML',
     reply_markup: { inline_keyboard: keyboard },
   });
@@ -83,7 +84,7 @@ async function onCallback(q: NonNullable<Update['callback_query']>): Promise<voi
 }
 
 /** Botni shu ilovaga bog'laydi. Qayta-qayta chaqirsa ham zarari yo'q. */
-export async function setupBot(newToken?: string): Promise<{ bot: string; url: string }> {
+export async function setupBot(newToken?: string): Promise<{ bot: string; url: string; name: string }> {
   if (newToken !== undefined) {
     if (!/^\d+:[\w-]{20,}$/.test(newToken)) throw new UserError('Bu bot tokeniga oʻxshamaydi');
     await tg('getMe', {}, newToken).catch(() => {
@@ -100,13 +101,31 @@ export async function setupBot(newToken?: string): Promise<{ bot: string; url: s
     secret_token: await webhookSecret(),
     allowed_updates: ['message', 'callback_query'],
   });
-  await Promise.all([
+  const [name] = await Promise.all([
+    syncProfile(s),
     tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Menyu', web_app: { url } } }),
     tg('setMyCommands', { commands: [{ command: 'start', description: 'Menyuni ochish' }] }),
-    tg('setMyShortDescription', { short_description: `${s.name}: shirinliklarga buyurtma va yetkazib berish` }),
+  ]);
+  return { bot: me.username, url, name };
+}
+
+/** Bot nomi va tavsifini kafe ma'lumotiga moslaydi, Telegramda turgan nomni qaytaradi. */
+export async function syncProfile(s: Settings): Promise<string> {
+  const wanted = cafeName(s);
+  const [{ name }] = await Promise.all([
+    tg<{ name: string }>('getMyName'),
+    tg('setMyShortDescription', { short_description: `${wanted}: shirinliklarga buyurtma va yetkazib berish` }),
     tg('setMyDescription', {
-      description: `${s.name} — ${s.about}.\n\nMenyuni koʻring, buyurtma bering va holatini kuzating. Boshlash uchun «Start» tugmasini bosing.`,
+      description: `${wanted} — ${s.about}.\n\nMenyuni koʻring, buyurtma bering va holatini kuzating. Boshlash uchun «Start» tugmasini bosing.`,
     }),
   ]);
-  return { bot: me.username, url };
+  if (name === wanted) return name;
+  // Telegram nomni kuniga bir necha martagina almashtirtiradi: rad etsa, qolgan sozlamalar baribir o'tsin.
+  return tg('setMyName', { name: wanted }).then(
+    () => wanted,
+    (e) => {
+      console.error('bot nomi:', String(e));
+      return name;
+    },
+  );
 }

@@ -1,5 +1,5 @@
 import { after } from 'next/server';
-import { money } from '../shared/format.ts';
+import { deliveryLimit, money } from '../shared/format.ts';
 import {
   deliveryFee,
   inDeliveryZone,
@@ -137,7 +137,7 @@ export async function createOrder(userId: number, input: OrderInput): Promise<Or
     if (input.type === 'delivery') {
       if (!s.deliveryEnabled) throw new UserError('Yetkazib berish hozir ishlamayapti', 409, 'stale');
       distance = roadKm(s.lat, s.lng, input.lat, input.lng);
-      if (!inDeliveryZone(distance, s)) throw new UserError(`Faqat ${s.maxKm} km gacha yetkazamiz`);
+      if (!inDeliveryZone(distance, s)) throw new UserError(deliveryLimit(s));
       fee = deliveryFee(distance, s);
     } else if (!s.pickupEnabled) {
       throw new UserError('Olib ketish hozir ishlamayapti', 409, 'stale');
