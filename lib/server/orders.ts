@@ -280,6 +280,12 @@ export async function attachReceipt(id: number, userId: number, mime: string, da
     const img = await c.query('INSERT INTO images (mime, data, private) VALUES ($1, $2, true) RETURNING id', [mime, data]);
     await c.query(`UPDATE orders SET receipt_image = $2, payment_status = 'receipt' WHERE id = $1`, [id, img.rows[0].id]);
     if (o.receipt_image) await c.query('DELETE FROM images WHERE id = $1', [o.receipt_image]);
+    // Bepul bazada joy cheklangan (1 GB). Yopilgan buyurtmaning cheki 90 kundan keyin kerak emas.
+    await c.query(
+      `DELETE FROM images WHERE private AND id IN (
+         SELECT receipt_image FROM orders
+          WHERE status IN ('done', 'cancelled') AND created_at < now() - interval '90 days')`,
+    );
   });
   const order = await getOrder(id);
   after(() => Promise.all([notifyReceipt(order, mime, data), refreshMessages(order)]));

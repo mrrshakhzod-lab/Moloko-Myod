@@ -21,6 +21,16 @@ npx vercel deploy --prod --yes --token "$VERCEL_TOKEN"
   `curl -X POST https://moloko-myod.vercel.app/api/setup -H "x-setup-secret: <SETUP_SECRET>"`. Bu buyruq tokenni saqlaydi, webhook, menyu tugmasi va bot tavsifini o'rnatadi. Domen almashsa ham shuni qayta bajaring.
 - `SETUP_SECRET` ni Vercel qayta ko'rsatmaydi. Yo'qolgan bo'lsa: `vercel env rm` va `vercel env add SETUP_SECRET production` bilan yangisini qo'ying, deploy qiling va bot tokenini qayta kiriting (eskisi ochilmaydi).
 
+## Netlify (sotilgandan keyingi bepul joy)
+
+Vercel'ning bepul tarifi savdoga ruxsat bermaydi, Netlify'niki beradi (oyiga 300 kredit, karta kerak emas, limit tugasa sayt keyingi oygacha to'xtaydi). Sotilganda kafe egasining o'z Netlify va Neon hisobiga o'tkaziladi. To'liq sinovdan o'tgan.
+
+- Joylash: `scripts/netlify.sh <sayt-id>` sinov manziliga (kredit yemaydi), `--prod` bilan asosiy manzilga (15 kredit). Token `api.netlify.com` uchun Network secret'da.
+- Sinov sayti: `moloko-myod-sinov`, bazasi `moloko-sinov-db` (Vercel'dagi Neon, faqat development uchun `SINOV_` nomlari bilan). Akkauntdagi boshqa Netlify saytlariga tegilmaydi.
+- Yangi sayt hamma uchun yopiq ochiladi: egasidan ruxsat olib, `PATCH /api/v1/sites/<id>` ga `{"sso_login": false}` yuboring.
+- Bepul tarifda server faqat Ogayoda, shuning uchun Neon bazasi ham `us-east-2` da bo'lishi kerak.
+- O'zgaruvchilar: `DATABASE_URL`, `SETUP_SECRET`. Keyin bot tokeni va `/api/setup` yangi manzilda chaqiriladi, shunda bot o'sha yerga ulanadi. Undan oldin eski manzil ishlab turadi.
+
 ## Rollar va kirish kodlari
 
 - Bot sotiladi, shuning uchun hech kim o'z-o'zidan admin bo'lmaydi: har rolga **alohida kod** (`lib/server/roles.ts`).

@@ -44,9 +44,9 @@ export function safeEqual(a: string, b: string): boolean {
 
 export function appUrl(): string {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (!host) throw new Error('APP_URL sozlanmagan');
-  return `https://${host}`;
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (process.env.URL) return process.env.URL; // Netlify saytning asosiy manzilini shu yerga yozadi
+  throw new Error('APP_URL sozlanmagan');
 }
 
 export class TelegramError extends Error {}

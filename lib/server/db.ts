@@ -16,6 +16,8 @@ function pool(): pg.Pool {
     if (!connectionString) throw new Error('DATABASE_URL sozlanmagan');
     holder.__pool = new pg.Pool({ connectionString, max: 5, idleTimeoutMillis: 5_000 });
     attachDatabasePool(holder.__pool);
+    // Bo'sh turgan ulanish uzilsa, butun server yiqilmasin: keyingi so'rov yangisini ochadi.
+    holder.__pool.on('error', (e) => console.error('baza ulanishi:', e.message));
   }
   return holder.__pool;
 }

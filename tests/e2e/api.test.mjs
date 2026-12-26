@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import pg from 'pg';
 import { BASE, TOKEN, bot, calls, client, wait } from './helpers.mjs';
 
 const run = Math.floor(Math.random() * 1e8);
@@ -192,6 +193,25 @@ test('karta: chek yuklash, rad etish, tasdiqlash', async () => {
   await press(owner, `pay:${o.id}:paid`);
   assert.equal((await B('GET', `/orders/${o.id}`)).body.paymentStatus, 'paid');
   assert.equal((await B('POST', `/orders/${o.id}/receipt`, PNG, 'image/png')).status, 409);
+});
+
+test('eski cheklar oʻchadi, yangisi va yopilmagani qoladi', { skip: !process.env.PGDATABASE && 'bazaga kirish yoʻq' }, async () => {
+  const sql = new pg.Client();
+  await sql.connect();
+  const made = [];
+  for (const [status, days] of [['done', 91], ['done', 89], ['accepted', 91]]) {
+    const { body: o } = await O('POST', '/orders', order({ paymentMethod: 'card' }));
+    await O('POST', `/orders/${o.id}/receipt`, PNG, 'image/png');
+    await sql.query(`UPDATE orders SET status = $2, created_at = now() - make_interval(days => $3) WHERE id = $1`, [o.id, status, days]);
+    made.push(o.id);
+  }
+  const { body: last } = await O('POST', '/orders', order({ paymentMethod: 'card' }));
+  await O('POST', `/orders/${last.id}/receipt`, PNG, 'image/png');
+  const { rows } = await sql.query('SELECT id, receipt_image IS NOT NULL AS bor FROM orders WHERE id = ANY($1) ORDER BY id', [[...made, last.id]]);
+  assert.deepEqual(rows.map((r) => r.bor), [false, true, true, true]);
+  assert.equal((await A('GET', `/cafe/orders/${made[0]}`)).body.hasReceipt, false);
+  await sql.query('DELETE FROM orders WHERE id = ANY($1)', [[...made, last.id]]);
+  await sql.end();
 });
 
 test('promokod bekor qilinsa qaytadi, kutayotgan buyurtmalar cheklangan', async () => {
