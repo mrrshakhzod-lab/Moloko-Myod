@@ -159,8 +159,65 @@ const cases = {
     await p.waitForTimeout(1200);
     await shot(p, '15-namuna');
     await f.locator('#after').waitFor();
-    await p.waitForTimeout(800);
+    // Quti kichik oynada pastda qolib ketmasin: tugma chiqadi, tegilmasa o'zi tushadi
+    await f.getByText('Pastda sovgʻa bor').waitFor();
+    await shot(p, '18-pastda');
+    const inside = () => f.locator('.box').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+    for (let i = 0; !(await inside()); i++) { assert.ok(i < 60, 'quti koʻrinmadi'); await p.waitForTimeout(100); }
+    await f.locator('#cue').waitFor({ state: 'hidden' });
+    await p.waitForTimeout(500);
+    await shot(p, '19-quti');
+    const b = await f.locator('.box').boundingBox();
+    await p.mouse.move(b.x + 80, b.y + 60);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 230, b.y + 60, { steps: 8 });
+    await p.mouse.up();
+    await f.locator('.secret').waitFor();
+    await p.waitForTimeout(2000);
+    assert.ok(await f.locator('.secret').evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), 'quti ichidagi yozuv koʻrinadi');
+    await shot(p, '20-ochilgan');
     assert.equal(await p.evaluate(() => scrollY), y);
+    clean(p);
+  },
+
+  async 'qirov yoʻqolib qolmaydi: yashirin oyna, uzilish, burilgan telefon'() {
+    const p = await phone();
+    await p.goto(S.base);
+    const card = { theme: 'tun', to: 'Dilnoza', from: 'Aziz', heading: 'Salom', text: 'Bir.', photos: [] };
+    // Oyna yashirin turganda ochiladi, keyin ko'rsatiladi
+    await p.evaluate((data) => new Promise((ok) => {
+      const f = Object.assign(document.createElement('iframe'), { id: 'sinov', src: '/karta.html' });
+      f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99;display:none';
+      addEventListener('message', (e) => {
+        if (e.source !== f.contentWindow || e.data !== 'tayyor') return;
+        f.contentWindow.postMessage({ card: data }, location.origin);
+        setTimeout(() => ok(f.style.display = ''), 200);
+      });
+      document.body.append(f);
+    }), card);
+    const f = p.frameLocator('#sinov');
+    const cover = () => f.locator('#frost').evaluate((c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) n += d[i] > 100;
+      return n / (d.length / 4);
+    });
+    const knock = f.getByRole('button', { name: 'Derazani cherting' });
+    await knock.waitFor();
+    assert.equal(await cover(), 1, 'yashirin ochilgan');
+    await f.locator('#frost').evaluate((c) => (c.width = c.width)); // brauzer canvasni tozalab yuborgandek
+    await knock.click();
+    await f.getByText('barmogʻingiz bilan arting').waitFor();
+    assert.equal(await cover(), 1, 'artishdan oldin yoʻqolgan');
+    await p.mouse.move(60, 100);
+    await p.mouse.down();
+    await p.mouse.move(330, 300, { steps: 12 });
+    await p.mouse.up();
+    const wiped = await cover();
+    assert.ok(wiped < 0.97 && wiped > 0.5, `artilgan joy: ${wiped}`);
+    await p.setViewportSize({ width: 844, height: 390 });
+    await p.waitForTimeout(300);
+    assert.ok(await cover() > 0.97, 'burilgandan keyin');
     clean(p);
   },
 

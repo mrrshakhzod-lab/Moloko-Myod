@@ -320,8 +320,8 @@ function preview() {
   const f = el('iframe', { title: 'Tabrik', allow: 'autoplay' });
   feed(f, { ...c, to: c.to || 'Dilnoza', from: c.from || 'Aziz', heading: c.heading || HEADINGS[0], text: c.text || TEMPLATES.Doʻstimga.text });
   f.src = '/karta.html';
+  $('viewer').showModal(); // avval oyna ochiladi: yashirin iframe'ning o'lchami 0 bo'ladi
   $('viewer-box').replaceChildren(f);
-  $('viewer').showModal();
 }
 $('see').onclick = $('see-big').onclick = preview;
 $('viewer-close').onclick = () => $('viewer').close();

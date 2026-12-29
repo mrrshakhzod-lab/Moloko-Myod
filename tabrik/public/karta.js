@@ -50,12 +50,23 @@ function title(text, max = 52) {
 function say(...nodes) {
   glass.replaceChildren(...nodes);
 }
+/** Oyna hali ko'rsatilmagan bo'lsa o'lchami 0 bo'ladi, o'shanda chizilgan qirov bo'sh qolardi. */
+const sized = () => (innerWidth && innerHeight ? null : new Promise((r) => addEventListener('resize', r, { once: true })));
+/** Oddiy xotirada chiziladi: kuchsiz telefonda videoxotira tugasa, brauzer grafikadagi canvasni o'chirib yuboradi. */
+const ink = () => $('frost').getContext('2d', { willReadFrequently: true });
+function frosted() {
+  const { width: w, height: h } = $('frost');
+  if (!w || !h) return false;
+  const px = ink().getImageData(0, 0, w, h).data;
+  for (let i = 3; i < px.length; i += 4 * 97) if (px[i] > 100) return true;
+  return false;
+}
 function frost(theme) {
   const c = $('frost');
   const d = Math.min(1.75, devicePixelRatio || 1);
   c.width = Math.round(innerWidth * d);
   c.height = Math.round(innerHeight * d);
-  drawFrost(c.getContext('2d'), c.width, c.height, theme);
+  drawFrost(ink(), c.width, c.height, theme);
 }
 function knockOnGlass() {
   snd.wake();
@@ -106,18 +117,32 @@ function askQuestion(question, check) {
 function wipe(theme) {
   return new Promise((done) => {
     const c = $('frost');
-    const g = c.getContext('2d');
-    const k = c.width / innerWidth;
+    const g = ink();
+    let k = 1, width = 0;
     const COLS = 12, ROWS = 20;
     const cells = new Set();
     const drips = [];
+    /** Artiladigan narsa borligiga ishonch: yo'qolgan yoki telefon burilgan bo'lsa, qaytadan chiziladi. */
+    const ready = () => {
+      if (over || document.hidden || !innerWidth) return;
+      if (innerWidth !== width || !frosted()) {
+        if (width || !frosted()) frost(theme);
+        cells.clear();
+        drips.length = 0;
+      }
+      width = innerWidth;
+      k = c.width / width;
+      g.globalCompositeOperation = 'destination-out';
+    };
     let last = null, over = false, raf = 0;
     const hand = svg('0 0 74 74', '<path d="M30 40V16a6 6 0 0 1 12 0v18l14 4c5 1 8 5 7 10l-3 14c-1 5-5 8-10 8H38c-4 0-7-2-9-5L17 47c-3-5 3-10 7-6z" fill="#fff" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>');
     hand.setAttribute('class', 'finger');
     say(el('p', { textContent: `Endi ${COAT[theme].word} barmogʻingiz bilan arting` }), hand);
     $('skip').hidden = false;
     $('window').classList.add('wiping');
-    g.globalCompositeOperation = 'destination-out';
+    ready();
+    addEventListener('resize', ready);
+    document.addEventListener('visibilitychange', ready);
     const dab = (x, y, r) => {
       const s = g.createRadialGradient(x, y, r * 0.35, x, y, r);
       s.addColorStop(0, 'rgba(0,0,0,.95)');
@@ -172,6 +197,8 @@ function wipe(theme) {
       if (over) return;
       over = true;
       cancelAnimationFrame(raf);
+      removeEventListener('resize', ready);
+      document.removeEventListener('visibilitychange', ready);
       c.removeEventListener('pointerdown', down);
       c.removeEventListener('pointermove', move);
       $('skip').hidden = true;
@@ -301,8 +328,11 @@ function gift(card) {
     snd.pop();
     g.classList.add('open');
     hint.remove();
-    g.append(el('p', { className: 'secret', textContent: pretty(card.gift) }));
+    const note = el('p', { className: 'secret', textContent: pretty(card.gift) });
+    g.append(note);
     fireworks(6);
+    await wait(700);
+    if (note.getBoundingClientRect().bottom > innerHeight - 20) glide(note, 0.8); // ichidagi yozuv ham ekrandan pastda qolmasin
   };
   box.onpointerdown = (e) => { from = e.clientX; box.setPointerCapture?.(e.pointerId); snd.wake(); };
   box.onpointermove = (e) => { if (from !== null && !done) { set(Math.max(0, Math.min(1, (e.clientX - from) / 130))); if (pull >= 1) open(); } };
@@ -320,6 +350,36 @@ async function fireworks(n) {
     snd.buzz(12);
     await wait(260 + Math.random() * 380);
   }
+}
+
+/** Pastda hali ko'rilmagan narsa bo'lsa, uni aytib turadi: kichik oynada quti ekrandan pastda qolib ketardi. */
+function guide() {
+  const cue = $('cue');
+  const stops = [...$('photos').children, $('voice'), $('gift')];
+  const names = { voice: 'Pastda ovozli tabrik bor', gift: 'Pastda sovgʻa bor' };
+  const next = () => {
+    const seen = (e) => e.getBoundingClientRect().top + Math.min(e.offsetHeight, innerHeight) / 2 < innerHeight * 0.95;
+    return stops.find((e) => e.offsetHeight && !seen(e));
+  };
+  const go = () => {
+    const e = next();
+    if (e) glide(e, e.offsetHeight < innerHeight ? 0.5 : 0);
+  };
+  const paint = () => {
+    const e = next();
+    cue.hidden = !e;
+    if (e) cue.firstElementChild.textContent = names[e.id] ?? 'Pastda rasm bor';
+  };
+  cue.onclick = go;
+  addEventListener('scroll', paint, { passive: true });
+  addEventListener('resize', paint);
+  // O'zi surmagan odamni birinchi sovg'agacha o'zimiz olib boramiz
+  let touched = false;
+  for (const t of ['pointerdown', 'wheel', 'keydown']) addEventListener(t, () => (touched = true), { once: true, passive: true });
+  setTimeout(() => {
+    paint();
+    setTimeout(() => touched || go(), 3000);
+  }, 2000);
 }
 
 function celebrate(card) {
@@ -349,6 +409,7 @@ function celebrate(card) {
   }
   if (card.voice) voice(card);
   if (card.gift) gift(card);
+  guide();
 }
 
 function music(card) {
@@ -411,6 +472,7 @@ function countdown(s) {
 }
 
 async function openLive(id) {
+  await sized();
   let s = await api(id);
   dress(s.theme ?? s.card?.theme ?? 'tun');
   frost(s.theme ?? s.card?.theme ?? 'tun');
@@ -431,6 +493,7 @@ async function openLive(id) {
 
 /** Yasash sahifasidagi ko'rish: mazmun serverga bormaydi, shu telefonning o'zidan keladi. */
 async function openPreview(card) {
+  await sized();
   dress(card.theme);
   document.body.classList.toggle('demo', Boolean(card.demo));
   frost(card.theme);
