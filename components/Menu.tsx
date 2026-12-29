@@ -1,11 +1,13 @@
 'use client';
 
+import { brand } from '@brand/brand';
 import { CakeSlice, Heart, Plus, Search, Star, TicketPercent, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { priceVaries } from '@/lib/shared/cart';
 import { money } from '@/lib/shared/format';
 import { isOpenAt } from '@/lib/shared/pricing';
 import type { Banner, Product } from '@/lib/shared/types';
-import { useShop } from '@/lib/client/store';
+import { cartLines, useShop } from '@/lib/client/store';
 import { haptic } from '@/lib/client/tg';
 import { Sign } from './Sign';
 import { Button, Empty, FavButton, Stepper } from './ui';
@@ -25,7 +27,7 @@ export function discountPercent(p: Pick<Product, 'price' | 'oldPrice'>): number 
 }
 
 export function ProductCard({ product: p }: { product: Product }) {
-  const qty = useShop((s) => s.cart[p.id] ?? 0);
+  const qty = useShop((s) => cartLines({ products: [p] }, s.cart).reduce((n, l) => n + l.qty, 0));
   const setQty = useShop((s) => s.setQty);
   const open = useShop((s) => s.open);
   const off = discountPercent(p);
@@ -43,6 +45,7 @@ export function ProductCard({ product: p }: { product: Product }) {
         </h3>
         <p className="card-meta">
           {p.unit && <span>{p.unit}</span>}
+          {p.options.length > 0 && <span>{p.options.length} xil</span>}
           {p.rating !== null && (
             <span className="rating">
               <Star size={13} /> {p.rating}
@@ -51,6 +54,7 @@ export function ProductCard({ product: p }: { product: Product }) {
         </p>
         <p className="price">
           {money(p.price)}
+          {priceVaries(p) && 'dan'}
           {p.oldPrice && <s>{money(p.oldPrice)}</s>}
         </p>
       </div>
@@ -58,10 +62,19 @@ export function ProductCard({ product: p }: { product: Product }) {
       <div className="card-add">
         {!p.available ? (
           <span className="sold-tag">Tugagan</span>
+        ) : p.options.length ? (
+          <button
+            type="button"
+            className="add"
+            onClick={() => open({ name: 'product', id: p.id })}
+            aria-label={`${p.name}: turini tanlash${qty ? `, savatda ${qty} ta` : ''}`}
+          >
+            {qty || <Plus size={22} />}
+          </button>
         ) : qty ? (
-          <Stepper qty={qty} onChange={(q) => setQty(p.id, q)} name={p.name} />
+          <Stepper qty={qty} onChange={(q) => setQty(String(p.id), q)} name={p.name} />
         ) : (
-          <button type="button" className="add" onClick={() => setQty(p.id, 1)} aria-label={`${p.name}: savatga qoʻshish`}>
+          <button type="button" className="add" onClick={() => setQty(String(p.id), 1)} aria-label={`${p.name}: savatga qoʻshish`}>
             <Plus size={22} />
           </button>
         )}
@@ -166,8 +179,8 @@ export function Menu() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Shirinlik qidirish"
-          aria-label="Shirinlik qidirish"
+          placeholder={`${brand.Item} qidirish`}
+          aria-label={`${brand.Item} qidirish`}
           enterKeyHint="search"
         />
         {query && (
@@ -185,7 +198,7 @@ export function Menu() {
             ))}
           </div>
         ) : (
-          <Empty icon={<Search size={34} />} title="Hech narsa topilmadi" text={`«${query.trim()}» boʻyicha shirinlik yoʻq. Boshqa soʻz bilan qidirib koʻring.`} />
+          <Empty icon={<Search size={34} />} title="Hech narsa topilmadi" text={`«${query.trim()}» boʻyicha ${brand.item} yoʻq. Boshqa soʻz bilan qidirib koʻring.`} />
         )
       ) : (
         <>
@@ -197,7 +210,7 @@ export function Menu() {
             </div>
           )}
           {groups.length === 0 && (
-            <Empty icon={<CakeSlice size={34} />} title="Menyu tayyorlanmoqda" text="Tez orada shirinliklar shu yerda paydo boʻladi." />
+            <Empty icon={<CakeSlice size={34} />} title="Menyu tayyorlanmoqda" text={`Tez orada ${brand.item}lar shu yerda paydo boʻladi.`} />
           )}
           {groups.length > 1 && (
             <nav className="chips" ref={chips} aria-label="Boʻlimlar">
@@ -258,7 +271,7 @@ export function Favorites() {
         <Empty
           icon={<Heart size={34} />}
           title="Hali sevimlilar yoʻq"
-          text="Yoqqan shirinligingizdagi yurakchani bosing, u shu yerda saqlanadi."
+          text={`Yoqqan ${brand.item} yonidagi yurakchani bosing, u shu yerda saqlanadi.`}
           action={<Button onClick={() => setTab('menu')}>Menyuni ochish</Button>}
         />
       )}

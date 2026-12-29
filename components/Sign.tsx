@@ -1,5 +1,5 @@
 import { useShop } from '@/lib/client/store';
-import { Logo } from './Logo';
+import { Logo } from '@brand/Logo';
 
 /** Kafe peshlavhasi: logotip va filial nomi. */
 export function Sign() {

@@ -1,5 +1,6 @@
 'use client';
 
+import { brand } from '@brand/brand';
 import { useState } from 'react';
 import { money } from '@/lib/shared/format';
 import { useShop } from '@/lib/client/store';
@@ -20,7 +21,7 @@ export function StaffTab() {
         onChange={setSection}
         options={[
           { value: 'orders', label: 'Buyurtmalar' },
-          { value: 'stock', label: 'Shirinliklar' },
+          { value: 'stock', label: `${brand.Item}lar` },
         ]}
       />
       {section === 'orders' ? <CafeOrders /> : <Stock />}
@@ -33,7 +34,7 @@ function Stock() {
   const { categories, products } = useShop((s) => s.data!);
   return (
     <>
-      <p className="muted">Shirinlik tugasa, oʻchirib qoʻying: mijozlar uni buyurtma qila olmaydi.</p>
+      <p className="muted">{brand.Item} tugasa, oʻchirib qoʻying: mijozlar uni buyurtma qila olmaydi.</p>
       {categories.map((c) => {
         const items = products.filter((p) => p.categoryId === c.id);
         return (

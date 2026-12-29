@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
+import { cartKey, itemName, priceVaries, variants } from '../../lib/shared/cart.ts';
 import { money, normalizePhone, prettyCard, prettyPhone } from '../../lib/shared/format.ts';
 import { deliveryFee, isOpenAt, nextStatus, promoDiscount, roadKm } from '../../lib/shared/pricing.ts';
 import { verifyInitData } from '../../lib/server/telegram.ts';
@@ -69,4 +70,16 @@ test('Telegram imzosi', () => {
   assert.equal(verifyInitData(sign(fields).replace('Ali', 'Eva'), token, now), null);
   assert.equal(verifyInitData(sign({ ...fields, auth_date: '1' }), token, now), null);
   assert.equal(verifyInitData('', token, now), null);
+});
+
+test('turlar: savat kaliti, nom va narx', () => {
+  const plain = { price: 5000, options: [] };
+  const sized = { price: 50000, options: [{ name: '30 sm', price: 50000 }, { name: '40 sm', price: 75000 }] };
+  assert.deepEqual(variants(plain), [{ option: '', price: 5000 }]);
+  assert.deepEqual(variants(sized).map((v) => cartKey(7, v.option)), ['7:30 sm', '7:40 sm']);
+  assert.equal(cartKey(7, ''), '7');
+  assert.equal(priceVaries(plain), false);
+  assert.equal(priceVaries(sized), true);
+  assert.equal(itemName({ name: 'Fakel', option: 'Miks' }), 'Fakel (Miks)');
+  assert.equal(itemName({ name: 'Fakel', option: '' }), 'Fakel');
 });

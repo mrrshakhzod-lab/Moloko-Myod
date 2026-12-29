@@ -2,6 +2,7 @@
 
 import { Bike, Phone, Route } from 'lucide-react';
 import { useState } from 'react';
+import { itemName } from '@/lib/shared/cart';
 import { clock, km, money, prettyPhone } from '@/lib/shared/format';
 import type { CourierDesk, Order } from '@/lib/shared/types';
 import { api } from '@/lib/client/api';
@@ -113,7 +114,7 @@ function DeliveryCard({ order: o, busy, onStep }: { order: Order; busy: boolean;
       <p className="muted">
         {o.customerName}, {prettyPhone(o.phone)}
       </p>
-      <p>{o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</p>
+      <p>{o.items.map((i) => `${itemName(i)} × ${i.qty}`).join(', ')}</p>
       {o.comment && <p className="muted">Izoh: {o.comment}</p>}
       <Payment order={o} />
       <Button busy={busy} onClick={onStep}>

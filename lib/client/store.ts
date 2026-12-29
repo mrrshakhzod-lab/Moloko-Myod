@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { cartKey, variants, type Variant } from '../shared/cart';
 import type { Bootstrap, Product } from '../shared/types';
 import { api, message } from './api';
 import { haptic } from './tg';
@@ -31,7 +32,7 @@ interface Store {
   loadError: string;
   tab: Tab;
   stack: Page[];
-  cart: Record<number, number>;
+  cart: Record<string, number>;
   promo: PromoTerms | null;
   toast: { text: string; tone: 'ok' | 'error'; key: number } | null;
   load(): Promise<void>;
@@ -39,8 +40,8 @@ interface Store {
   open(p: Page): void;
   back(): void;
   replace(p: Page[]): void;
-  setQty(id: number, qty: number): void;
-  setCart(c: Record<number, number>): void;
+  setQty(key: string, qty: number): void;
+  setCart(c: Record<string, number>): void;
   setPromo(p: PromoTerms | null): void;
   toggleFavorite(id: number): void;
   notify(text: string, tone?: 'ok' | 'error'): void;
@@ -48,15 +49,15 @@ interface Store {
 }
 
 const CART_KEY = 'mm-cart';
-function readCart(): Record<number, number> {
+function readCart(): Record<string, number> {
   try {
     const raw = JSON.parse(localStorage.getItem(CART_KEY) ?? '{}') as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(raw).filter(([, q]) => Number.isInteger(q) && (q as number) > 0)) as Record<number, number>;
+    return Object.fromEntries(Object.entries(raw).filter(([, q]) => Number.isInteger(q) && (q as number) > 0)) as Record<string, number>;
   } catch {
     return {};
   }
 }
-function saveCart(cart: Record<number, number>) {
+function saveCart(cart: Record<string, number>) {
   try {
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
   } catch {
@@ -76,9 +77,9 @@ export const useShop = create<Store>((set, get) => ({
   async load() {
     try {
       const data = await api.get<Bootstrap>('/bootstrap');
-      const known = new Set(data.products.map((p) => p.id));
+      const known = new Set(data.products.flatMap((p) => variants(p).map((v) => cartKey(p.id, v.option))));
       const source = get().data ? get().cart : readCart();
-      const cart = Object.fromEntries(Object.entries(source).filter(([id]) => known.has(Number(id))));
+      const cart = Object.fromEntries(Object.entries(source).filter(([key]) => known.has(key)));
       saveCart(cart);
       // Admin ishdan chiqarib yuborgan bo'lsa, bo'sh ish oynasida qolib ketmasin.
       const kicked = get().tab === 'admin' && !data.me?.role;
@@ -95,11 +96,11 @@ export const useShop = create<Store>((set, get) => ({
   open: (p) => set((s) => ({ stack: [...s.stack, p] })),
   back: () => set((s) => ({ stack: s.stack.slice(0, -1) })),
   replace: (stack) => set({ stack }),
-  setQty(id, qty) {
+  setQty(key, qty) {
     haptic.tap();
     const cart = { ...get().cart };
-    if (qty > 0) cart[id] = Math.min(qty, 99);
-    else delete cart[id];
+    if (qty > 0) cart[key] = Math.min(qty, 99);
+    else delete cart[key];
     saveCart(cart);
     set({ cart });
   },
@@ -135,16 +136,22 @@ export const useShop = create<Store>((set, get) => ({
   },
 }));
 
-export interface CartLine {
+export interface CartLine extends Variant {
+  key: string;
   product: Product;
   qty: number;
 }
 
-export function cartLines(data: Bootstrap, cart: Record<number, number>): CartLine[] {
-  return data.products.filter((p) => cart[p.id]).map((product) => ({ product, qty: cart[product.id] }));
+export function cartLines(data: Pick<Bootstrap, 'products'>, cart: Record<string, number>): CartLine[] {
+  return data.products.flatMap((product) =>
+    variants(product)
+      .map((v) => ({ ...v, key: cartKey(product.id, v.option), product }))
+      .filter((l) => cart[l.key])
+      .map((l) => ({ ...l, qty: cart[l.key] })),
+  );
 }
 
 /** Tugab qolgan mahsulotlar summaga kirmaydi. */
 export function cartSubtotal(lines: CartLine[]): number {
-  return lines.reduce((sum, l) => sum + (l.product.available ? l.product.price * l.qty : 0), 0);
+  return lines.reduce((sum, l) => sum + (l.product.available ? l.price * l.qty : 0), 0);
 }

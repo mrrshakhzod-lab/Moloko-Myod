@@ -1,9 +1,11 @@
 'use client';
 
+import { brand } from '@brand/brand';
 import {
   CakeSlice, ChevronRight, Images, LayoutGrid, MessageSquareText, Plus, Search, Settings2, TicketPercent, Users,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { itemName, priceVaries } from '@/lib/shared/cart';
 import { clock, dateTime, money } from '@/lib/shared/format';
 import type { Banner, Category, Order, Product, Promo, Settings, Stats } from '@/lib/shared/types';
 import { api } from '@/lib/client/api';
@@ -82,11 +84,12 @@ function Accepting() {
 /** Hali to'ldirilmagan narsalar ro'yxati. Hammasi tayyor bo'lsa ko'rinmaydi. */
 function SetupHints() {
   const s = useShop((st) => st.data!.settings);
-  const samples = useShop((st) => st.data!.products.filter((p) => p.isSample).length);
+  const sampleItems = useShop((st) => st.data!.products.filter((p) => p.isSample).length);
+  const samples = useShop((st) => sampleItems || st.data!.banners.filter((b) => b.isSample).length);
   const { open, load, fail, notify } = useShop.getState();
   if (s.configured && s.cardNumber && !samples) return null;
   async function clear() {
-    if (!(await confirmDialog('Barcha namuna shirinlik, aksiya va promokod oʻchirilsinmi? Oʻzingiz qoʻshgan va oʻzgartirganlaringiz qoladi.'))) return;
+    if (!(await confirmDialog(`Barcha namuna ${sampleItems ? `${brand.item}, ` : ''}aksiya va promokod oʻchirilsinmi? Oʻzingiz qoʻshgan va oʻzgartirganlaringiz qoladi.`))) return;
     try {
       await api.del('/admin/samples');
       await load();
@@ -119,8 +122,8 @@ function SetupHints() {
       {samples > 0 && (
         <button type="button" onClick={clear}>
           <span>
-            <strong>Namuna shirinliklarni oʻchiring</strong>
-            Menyuda {samples} ta namuna bor
+            <strong>Namuna {sampleItems ? `${brand.item}larni` : 'aksiyalarni'} oʻchiring</strong>
+            {sampleItems ? `Menyuda ${samples} ta namuna bor` : 'Promokod va aksiyalar misol uchun qoʻyilgan'}
           </span>
           <ChevronRight size={20} />
         </button>
@@ -172,7 +175,7 @@ export function CafeOrders() {
                   </strong>
                   <StatusPill order={o} />
                 </span>
-                <span className="order-names">{o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</span>
+                <span className="order-names">{o.items.map((i) => `${itemName(i)} × ${i.qty}`).join(', ')}</span>
                 <span className="row-between">
                   <span className="muted">
                     {group === 'new' || group === 'active' ? clock(o.createdAt) : dateTime(o.createdAt)},{' '}
@@ -250,7 +253,7 @@ function AdminProducts() {
     <>
       <div className="stack-row">
         <Button icon={<Plus size={20} />} onClick={() => open({ name: 'admin-product', id: null })}>
-          Shirinlik qoʻshish
+          {brand.Item} qoʻshish
         </Button>
         <Button kind="soft" onClick={() => open({ name: 'admin-categories' })}>
           Boʻlimlar
@@ -263,7 +266,7 @@ function AdminProducts() {
         </div>
       )}
       {!groups.length && (
-        <Empty icon={<CakeSlice size={34} />} title={q ? 'Topilmadi' : 'Menyu boʻsh'} text={q ? 'Boshqa nom bilan qidirib koʻring.' : 'Birinchi shirinligingizni rasmi va narxi bilan qoʻshing.'} />
+        <Empty icon={<CakeSlice size={34} />} title={q ? 'Topilmadi' : 'Menyu boʻsh'} text={q ? 'Boshqa nom bilan qidirib koʻring.' : `Birinchi ${brand.item}ni rasmi va narxi bilan qoʻshing.`} />
       )}
       {groups.map((g) => (
         <section key={g.key} className="admin-group">
@@ -279,6 +282,8 @@ function AdminProducts() {
                     <strong>{p.name}</strong>
                     <span className="muted">
                       {money(p.price)}
+                      {priceVaries(p) && 'dan'}
+                      {p.options.length > 0 && ` · ${p.options.length} xil`}
                       {p.isSample && ' · namuna'}
                     </span>
                   </span>
@@ -345,7 +350,7 @@ function More() {
   const open = useShop((s) => s.open);
   const items: { page: Page; icon: ReactNode; title: string; text: string }[] = [
     { page: { name: 'admin-settings' }, icon: <Settings2 size={22} />, title: 'Kafe maʼlumotlari', text: 'Telefon, manzil, ish vaqti, yetkazish narxi, karta' },
-    { page: { name: 'admin-categories' }, icon: <LayoutGrid size={22} />, title: 'Boʻlimlar', text: 'Tortlar, pirojniylar va boshqalar' },
+    { page: { name: 'admin-categories' }, icon: <LayoutGrid size={22} />, title: 'Boʻlimlar', text: brand.example.categories },
     { page: { name: 'admin-banners' }, icon: <Images size={22} />, title: 'Aksiyalar', text: 'Bosh sahifadagi eʼlonlar' },
     { page: { name: 'admin-promos' }, icon: <TicketPercent size={22} />, title: 'Promokodlar', text: 'Chegirma kodlari' },
     { page: { name: 'admin-reviews' }, icon: <MessageSquareText size={22} />, title: 'Baho va sharhlar', text: 'Mijozlar fikri' },

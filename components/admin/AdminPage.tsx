@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Copy, KeyRound, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2 } from 'lucide-react';
+import { brand } from '@brand/brand';
+import { ArrowDown, ArrowUp, Copy, KeyRound, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { dateTime, dayMonth, km, money, prettyCard, prettyPhone } from '@/lib/shared/format';
 import { actionLabel, deliveryFee, nextStatus } from '@/lib/shared/pricing';
@@ -205,7 +206,7 @@ function AdminOrder({ id }: { id: number }) {
         <Sheet title="Buyurtmani bekor qilish" onClose={() => setRejecting(false)}>
           <Field
             label="Sababi (mijozga koʻrinadi)"
-            placeholder="Masalan: tort tugab qoldi"
+            placeholder={`Masalan: ${brand.example.soldOut}`}
             value={reason}
             maxLength={200}
             onChange={(e) => setReason(e.target.value)}
@@ -219,15 +220,60 @@ function AdminOrder({ id }: { id: number }) {
   );
 }
 
-/* ---------- Shirinlik ---------- */
+/* ---------- Mahsulot ---------- */
 
 function ProductForm({ id }: { id: number | null }) {
   const { data, error, reload } = useLoad<Catalog>('/admin/catalog');
   if (!data) return error ? <LoadError text={error} retry={reload} /> : <Loading />;
   const product = id === null ? null : data.products.find((p) => p.id === id);
-  if (product === undefined) return <p className="page-note">Bu shirinlik oʻchirilgan.</p>;
+  if (product === undefined) return <p className="page-note">Bu {brand.item} oʻchirilgan.</p>;
   if (!data.categories.length) return <NoCategories />;
   return <ProductEditor product={product} categories={data.categories} />;
+}
+
+type OptionDraft = { name: string; price: number | null };
+
+/** Bir mahsulotning turlari: muzqaymoq taʼmi, pitsa oʻlchami. Mijoz bittasini tanlaydi. */
+function OptionsField({ options, firstPrice, onChange }: { options: OptionDraft[]; firstPrice: number | null; onChange: (o: OptionDraft[]) => void }) {
+  // Maydonlar o'z matnini ichida saqlaydi: qator o'chsa, qolganlari o'z o'rnida qolishi uchun har biriga raqam.
+  const [ids, setIds] = useState(() => options.map((_, i) => i));
+  const edit = (i: number, patch: Partial<OptionDraft>) => onChange(options.map((o, n) => (n === i ? { ...o, ...patch } : o)));
+  return (
+    <div className="field option-rows">
+      <span className="field-label">Turlari (boʻlsa)</span>
+      <p className="field-hint">Taʼmi yoki oʻlchami, masalan: {brand.example.option}. Mijoz bittasini tanlaydi.</p>
+      {options.map((o, i) => (
+        <div key={ids[i]} className="option-row">
+          <Field label={`${i + 1}-tur`} placeholder="Nomi" value={o.name} maxLength={30} onChange={(e) => edit(i, { name: e.target.value })} />
+          <NumberField label="Narxi" value={o.price} onChange={(price) => edit(i, { price })} />
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={`${o.name || `${i + 1}-tur`}: olib tashlash`}
+            onClick={() => {
+              setIds(ids.filter((_, n) => n !== i));
+              onChange(options.filter((_, n) => n !== i));
+            }}
+          >
+            <X size={18} />
+          </button>
+        </div>
+      ))}
+      {options.length < 12 && (
+        <Button
+          kind="soft"
+          small
+          icon={<Plus size={16} />}
+          onClick={() => {
+            setIds([...ids, Math.max(-1, ...ids) + 1]);
+            onChange([...options, { name: '', price: options.at(-1)?.price ?? firstPrice }]);
+          }}
+        >
+          Tur qoʻshish
+        </Button>
+      )}
+    </div>
+  );
 }
 
 function NoCategories() {
@@ -236,7 +282,7 @@ function NoCategories() {
     <Empty
       icon={<Plus size={34} />}
       title="Avval boʻlim yarating"
-      text="Masalan: Tortlar. Shirinliklar boʻlimlar ichida turadi."
+      text={`Masalan: ${brand.example.category}. ${brand.Item}lar boʻlimlar ichida turadi.`}
       action={<Button onClick={() => replace([{ name: 'admin-categories' }])}>Boʻlim yaratish</Button>}
     />
   );
@@ -255,10 +301,12 @@ function ProductEditor({ product, categories }: { product: Product | null; categ
     image: product?.image ?? null,
     available: product?.available ?? true,
     popular: product?.popular ?? false,
+    options: (product?.options ?? []) as { name: string; price: number | null }[],
   });
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   async function save() {
-    const data = { ...f, price: f.price ?? 0 };
+    const options = f.options.map((o) => ({ ...o, price: o.price ?? 0 }));
+    const data = { ...f, options, price: options.length ? options[0].price : (f.price ?? 0), oldPrice: options.length ? null : f.oldPrice };
     const ok = await run(async () => {
       await (product ? api.put(`/admin/products/${product.id}`, data) : api.post('/admin/products', data));
       await refreshShop();
@@ -275,10 +323,10 @@ function ProductEditor({ product, categories }: { product: Product | null; categ
   }
   return (
     <>
-      <Head title={product ? 'Shirinlikni tahrirlash' : 'Yangi shirinlik'} />
+      <Head title={product ? `${brand.Item}ni tahrirlash` : `Yangi ${brand.item}`} />
       <section className="block">
         <ImageField label="Rasm" value={f.image} onChange={(image) => set({ image })} />
-        <Field label="Nomi" placeholder="Asalli tort" value={f.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} />
+        <Field label="Nomi" placeholder={brand.example.product} value={f.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} />
         <div className="field">
           <label htmlFor="category">Boʻlim</label>
           <select id="category" value={f.categoryId} onChange={(e) => set({ categoryId: Number(e.target.value) })}>
@@ -290,10 +338,17 @@ function ProductEditor({ product, categories }: { product: Product | null; categ
           </select>
         </div>
         <div className="two">
-          <NumberField label="Narxi" value={f.price} placeholder="180 000" onChange={(price) => set({ price })} />
-          <Field label="Ogʻirligi yoki soni" placeholder="1 kg" value={f.unit} maxLength={20} onChange={(e) => set({ unit: e.target.value })} />
+          {!f.options.length && (
+            <NumberField label="Narxi" value={f.price} placeholder={brand.example.price} onChange={(price) => set({ price })} />
+          )}
+          <Field label="Ogʻirligi yoki soni" placeholder={brand.example.unit} value={f.unit} maxLength={20} onChange={(e) => set({ unit: e.target.value })} />
         </div>
-        <NumberField
+        <OptionsField
+          options={f.options}
+          onChange={(options) => set({ options, ...(!options.length && f.options.length && { price: f.options[0].price }) })}
+          firstPrice={f.price}
+        />
+        {!f.options.length && <NumberField
           label="Eski narxi (chegirma boʻlsa)"
           value={f.oldPrice}
           placeholder="Boʻsh qoldiring"
@@ -303,18 +358,18 @@ function ProductEditor({ product, categories }: { product: Product | null; categ
               : 'Yangi narxdan katta boʻlishi kerak'
           }
           onChange={(oldPrice) => set({ oldPrice })}
-        />
+        />}
         <TextArea label="Tavsifi" placeholder="Tarkibi, taʼmi, kimlarga yoqadi" value={f.description} maxLength={600} onChange={(e) => set({ description: e.target.value })} />
         <Toggle label="Sotuvda bor" checked={f.available} onChange={(available) => set({ available })} />
         <Toggle label="«Ommabop» boʻlimida koʻrsatish" checked={f.popular} onChange={(popular) => set({ popular })} />
         {product && (
           <Button kind="danger" icon={<Trash2 size={18} />} onClick={remove} disabled={busy}>
-            Shirinlikni oʻchirish
+            {brand.Item}ni oʻchirish
           </Button>
         )}
       </section>
       <ActionBar>
-        <Button onClick={save} busy={busy} disabled={!f.name.trim() || !f.price}>
+        <Button onClick={save} busy={busy} disabled={!f.name.trim() || (f.options.length ? f.options.some((o) => !o.name.trim() || !o.price) : !f.price)}>
           Saqlash
         </Button>
       </ActionBar>
@@ -368,7 +423,7 @@ function Categories() {
             <span>
               <strong>{c.name}</strong>
               <span className="muted">
-                {data.products.filter((p) => p.categoryId === c.id).length} ta shirinlik{!c.active && ', yashirin'}
+                {data.products.filter((p) => p.categoryId === c.id).length} ta {brand.item}{!c.active && ', yashirin'}
               </span>
             </span>
             <button type="button" className="icon-btn" disabled={i === 0 || busy} onClick={() => move(i, -1)} aria-label={`${c.name}: yuqoriga`}>
@@ -390,7 +445,7 @@ function Categories() {
       </ActionBar>
       {edit && (
         <Sheet title={edit.id ? 'Boʻlimni tahrirlash' : 'Yangi boʻlim'} onClose={() => setEdit(null)}>
-          <Field label="Nomi" placeholder="Tortlar" value={edit.name} maxLength={40} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+          <Field label="Nomi" placeholder={brand.example.category} value={edit.name} maxLength={40} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
           <Toggle label="Mijozlarga koʻrinsin" checked={edit.active} onChange={(active) => setEdit({ ...edit, active })} />
           <Button onClick={save} busy={busy} disabled={!edit.name.trim()}>
             Saqlash
@@ -408,7 +463,7 @@ function Categories() {
 
 /* ---------- Aksiyalar ---------- */
 
-type BannerDraft = Omit<Banner, 'id'> & { id: number | null };
+type BannerDraft = Omit<Banner, 'id' | 'isSample'> & { id: number | null };
 
 function Banners() {
   const { data, error, reload } = useLoad<Catalog>('/admin/catalog');
@@ -465,7 +520,7 @@ function Banners() {
       {edit && (
         <Sheet title={edit.id ? 'Aksiyani tahrirlash' : 'Yangi aksiya'} onClose={() => setEdit(null)}>
           <Field label="Sarlavha" placeholder="Dam olish kunlari −15%" value={edit.title} maxLength={60} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
-          <Field label="Izoh" placeholder="Barcha tortlarga" value={edit.text} maxLength={120} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
+          <Field label="Izoh" placeholder={brand.example.banner} value={edit.text} maxLength={120} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
           <div className="field">
             <label htmlFor="banner-promo">Promokod tugmasi</label>
             <select id="banner-promo" value={edit.promoCode ?? ''} onChange={(e) => setEdit({ ...edit, promoCode: e.target.value || null })}>
@@ -700,7 +755,7 @@ const TEAM: { role: Role; title: string; text: string; one: string; command: str
   },
   {
     role: 'staff', title: 'Kafe xodimlari', one: 'Xodim', command: '/xodim', others: 'Hozirgi xodimlarni chiqarish',
-    text: 'Buyurtmalarni qabul qiladi va shirinlik tugaganini belgilaydi. Savdo va sozlamalarni koʻrmaydi.',
+    text: `Buyurtmalarni qabul qiladi va ${brand.item} tugaganini belgilaydi. Savdo va sozlamalarni koʻrmaydi.`,
   },
   {
     role: 'courier', title: 'Kuryerlar', one: 'Kuryer', command: '/kuryer', others: 'Hozirgi kuryerlarni chiqarish',
@@ -881,7 +936,7 @@ function SettingsForm() {
       <section className="block">
         <h2>Kafe</h2>
         <Field label="Nomi" value={f.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} />
-        <Field label="Filial" placeholder="Vobkent" hint="Logotip ostida va bot nomida koʻrinadi. Filial boʻlmasa, boʻsh qoldiring" value={f.branch} maxLength={20} onChange={(e) => set({ branch: e.target.value })} />
+        <Field label="Filial" placeholder={brand.example.branch} hint="Logotip ostida va bot nomida koʻrinadi. Filial boʻlmasa, boʻsh qoldiring" value={f.branch} maxLength={20} onChange={(e) => set({ branch: e.target.value })} />
         <Field label="Qisqa tavsif" value={f.about} maxLength={120} onChange={(e) => set({ about: e.target.value })} />
         <Field label="Telefon" type="tel" placeholder="+998 90 123 45 67" value={f.phone} maxLength={20} onChange={(e) => set({ phone: e.target.value })} />
         <Field label="Manzil" value={f.address} maxLength={200} onChange={(e) => set({ address: e.target.value })} />

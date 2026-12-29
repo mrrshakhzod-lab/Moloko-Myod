@@ -53,6 +53,11 @@ export interface Category {
   active: boolean;
 }
 
+export interface ProductOption {
+  name: string;
+  price: number;
+}
+
 export interface Product {
   id: number;
   categoryId: number | null;
@@ -61,6 +66,8 @@ export interface Product {
   price: number;
   oldPrice: number | null;
   unit: string;
+  /** Mijoz bittasini tanlaydi (taʼmi, oʻlchami). Boʻsh boʻlsa narx bitta: price */
+  options: ProductOption[];
   image: string | null;
   available: boolean;
   popular: boolean;
@@ -76,6 +83,7 @@ export interface Banner {
   image: string | null;
   promoCode: string | null;
   active: boolean;
+  isSample: boolean;
 }
 
 export interface Promo {
@@ -120,6 +128,7 @@ export interface Bootstrap {
 export interface OrderItem {
   productId: number | null;
   name: string;
+  option: string; // '' = tanlanadigan turi yo'q
   unit: string;
   price: number;
   qty: number;

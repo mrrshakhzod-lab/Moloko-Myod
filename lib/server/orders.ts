@@ -1,4 +1,5 @@
 import { after } from 'next/server';
+import { itemName, variants } from '../shared/cart.ts';
 import { deliveryLimit, money } from '../shared/format.ts';
 import {
   deliveryFee,
@@ -27,7 +28,7 @@ const ORDER_SELECT = `
          o.change_from AS "changeFrom", o.receipt_image IS NOT NULL AS "hasReceipt", o.cancel_reason AS "cancelReason",
          o.created_at AS "createdAt", o.user_id AS "userId", u.username,
          o.courier_id AS "courierId", k.first_name AS "courierName",
-         (SELECT json_agg(json_build_object('productId', i.product_id, 'name', i.name, 'unit', i.unit,
+         (SELECT json_agg(json_build_object('productId', i.product_id, 'name', i.name, 'option', i.option, 'unit', i.unit,
                  'price', i.price, 'qty', i.qty, 'image', i.image) ORDER BY i.id)
             FROM order_items i WHERE i.order_id = o.id) AS items,
          (SELECT json_agg(json_build_object('status', e.status, 'at', e.at) ORDER BY e.id)
@@ -112,21 +113,25 @@ export async function createOrder(userId: number, input: OrderInput): Promise<Or
 
     const ids = input.items.map((i) => i.productId);
     const { rows: products } = await c.query(
-      `SELECT p.id, p.name, p.unit, p.price, p.image, p.available AND coalesce(c.active, false) AS ok
+      `SELECT p.id, p.name, p.unit, p.price, p.options, p.image, p.available AND coalesce(c.active, false) AS ok
          FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.id = ANY($1)`,
       [ids],
     );
     const byId = new Map(products.map((p) => [p.id, p]));
-    const missing = input.items.filter((i) => !byId.get(i.productId)?.ok);
+    const lines = input.items.map((i) => {
+      const p = byId.get(i.productId);
+      return { ...i, p, price: p && variants(p).find((v) => v.option === i.option)?.price };
+    });
+    const missing = lines.filter((l) => !l.p?.ok || l.price === undefined);
     if (missing.length) {
-      const names = missing.map((i) => byId.get(i.productId)?.name).filter(Boolean);
+      const names = missing.filter((l) => l.p).map((l) => itemName({ name: l.p.name, option: l.option }));
       throw new UserError(
         names.length ? `Hozir mavjud emas: ${names.join(', ')}` : 'Savatdagi baʼzi mahsulotlar menyudan olingan',
         409,
         'stale',
       );
     }
-    const subtotal = input.items.reduce((sum, i) => sum + byId.get(i.productId).price * i.qty, 0);
+    const subtotal = lines.reduce((sum, l) => sum + l.price! * l.qty, 0);
     if (subtotal < s.minOrder) throw new UserError(`Eng kam buyurtma: ${money(s.minOrder)}`);
 
     const promo = input.promoCode ? await checkPromo(c, input.promoCode, userId, subtotal, true) : null;
@@ -163,11 +168,10 @@ export async function createOrder(userId: number, input: OrderInput): Promise<Or
       ],
     );
     const id: number = rows[0].id;
-    for (const i of input.items) {
-      const p = byId.get(i.productId);
+    for (const { p, option, price, qty } of lines) {
       await c.query(
-        'INSERT INTO order_items (order_id, product_id, name, unit, price, qty, image) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-        [id, p.id, p.name, p.unit, p.price, i.qty, p.image],
+        'INSERT INTO order_items (order_id, product_id, name, option, unit, price, qty, image) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [id, p.id, p.name, option, p.unit, price, qty, p.image],
       );
     }
     await c.query(`INSERT INTO order_events (order_id, status) VALUES ($1, 'new')`, [id]);

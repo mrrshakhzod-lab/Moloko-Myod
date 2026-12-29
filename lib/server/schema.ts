@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { seed } from './seed.ts';
 
-const VERSION = 5;
+const VERSION = 6;
 
 const DDL = `
 CREATE TABLE settings (
@@ -157,7 +157,6 @@ export async function migrate(pool: pg.Pool): Promise<void> {
     const current: number = rows[0].v ?? 0;
     if (current < 1) {
       await client.query(DDL);
-      await seed(client);
     }
     if (current < 2) {
       await client.query('CREATE TABLE secrets (name text PRIMARY KEY, value bytea NOT NULL)');
@@ -186,6 +185,12 @@ export async function migrate(pool: pg.Pool): Promise<void> {
                      ELSE '{"address": "Vobkent, Namuna koʻchasi, 1-uy", "lat": 40.0198, "lng": 64.5228}' END`,
       );
     }
+    if (current < 6) {
+      // Tanlanadigan turlar: muzqaymoq taʼmi, pitsa oʻlchami. [{ name, price }]
+      await client.query(`ALTER TABLE products ADD COLUMN options jsonb NOT NULL DEFAULT '[]'`);
+      await client.query(`ALTER TABLE order_items ADD COLUMN option text NOT NULL DEFAULT ''`);
+    }
+    if (current < 1) await seed(client);
     if (current < VERSION) {
       await client.query('INSERT INTO schema_version VALUES ($1)', [VERSION]);
     }

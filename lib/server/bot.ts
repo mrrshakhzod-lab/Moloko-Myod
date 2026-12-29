@@ -1,3 +1,4 @@
+import { brand } from '@brand/brand';
 import { cafeName } from '../shared/format.ts';
 import { statusLabel } from '../shared/pricing.ts';
 import type { OrderStatus, Role, Settings } from '../shared/types.ts';
@@ -19,7 +20,7 @@ interface Update {
   callback_query?: { id: string; from: TgUser; data?: string };
 }
 
-const DESK: Record<Role, string> = { admin: '⚙️ Admin panel', staff: '🧁 Xodim oynasi', courier: '🛵 Kuryer oynasi' };
+const DESK: Record<Role, string> = { admin: '⚙️ Admin panel', staff: `${brand.emoji.staff} Xodim oynasi`, courier: '🛵 Kuryer oynasi' };
 
 export async function handleUpdate(u: Update): Promise<void> {
   if (u.callback_query) return onCallback(u.callback_query);
@@ -48,11 +49,11 @@ export async function handleUpdate(u: Update): Promise<void> {
   }
 
   const [{ role }, s] = [await touchUser(m.from), await getSettings()];
-  const keyboard = [[{ text: '🍯 Menyuni ochish', web_app: { url: appUrl() } }]];
+  const keyboard = [[{ text: `${brand.emoji.menu} Menyuni ochish`, web_app: { url: appUrl() } }]];
   if (role) keyboard.push([{ text: DESK[role], web_app: { url: `${appUrl()}/?admin=home` } }]);
   await tg('sendMessage', {
     chat_id: m.chat.id,
-    text: `Assalomu alaykum, ${esc(m.from.first_name ?? '')}! 🐝\n\n<b>${esc(cafeName(s))}</b> shirinliklariga buyurtma berish uchun menyuni oching.`,
+    text: `Assalomu alaykum, ${esc(m.from.first_name ?? '')}! ${brand.emoji.hello}\n\n<b>${esc(cafeName(s))}</b> ${brand.item}lariga buyurtma berish uchun menyuni oching.`,
     parse_mode: 'HTML',
     reply_markup: { inline_keyboard: keyboard },
   });
@@ -114,7 +115,7 @@ export async function syncProfile(s: Settings): Promise<string> {
   const wanted = cafeName(s);
   const [{ name }] = await Promise.all([
     tg<{ name: string }>('getMyName'),
-    tg('setMyShortDescription', { short_description: `${wanted}: shirinliklarga buyurtma va yetkazib berish` }),
+    tg('setMyShortDescription', { short_description: `${wanted}: ${brand.item}larga buyurtma va yetkazib berish` }),
     tg('setMyDescription', {
       description: `${wanted} — ${s.about}.\n\nMenyuni koʻring, buyurtma bering va holatini kuzating. Boshlash uchun «Start» tugmasini bosing.`,
     }),

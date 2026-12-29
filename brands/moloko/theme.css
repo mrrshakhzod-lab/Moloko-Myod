@@ -1,0 +1,109 @@
+@import '@fontsource/lobster/latin-400.css';
+
+/* Ranglar kafe peshlavhasidan: sutdek nafarmon-oq panel, siyoh-ko'k yozuv, oltin hoshiya. */
+:root {
+  color-scheme: light;
+  --milk: #eef0f9;
+  --surface: #ffffff;
+  --sunk: #e4e7f4;
+  --ink: #15212c;
+  --ink-2: #566273;
+  --line: #dadff0;
+  --honey: #f0b43c;
+  --honey-wash: #fcf0d2;
+  --honey-ink: #7a4f0b;
+  --cta: #15212c;
+  --cta-ink: #ffffff;
+  --cta-2: #f6cf7c;
+  --red: #b3262e;
+  --red-wash: #fbe5e4;
+  --green: #1f6b45;
+  --green-wash: #dcf1e5;
+  --bar: #b07a1e;
+  /* Ikkala mavzuda ham o'zgarmaydigan to'q yuza va uning ustidagi yozuv */
+  --night: #15212c;
+  --night-ink: #c5cddb;
+  --glow: #f6cf7c;
+  --plate-a: #1c2c3b;
+  --plate-b: #0d161e;
+  /* Peshlavha */
+  --sign: linear-gradient(170deg, #ffffff, #dfe3f4);
+  --sign-ink: #15212c;
+  --sign-branch: #7a4f0b;
+  --sign-line: #c8973a;
+  --display: Lobster, cursive;
+  --shadow: 0 1px 2px rgb(21 33 44 / 5%), 0 6px 20px rgb(21 33 44 / 7%);
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --milk: #0e161f;
+  --surface: #18232f;
+  --sunk: #22303e;
+  --ink: #f1f3fb;
+  --ink-2: #a3afbf;
+  --line: #2a3948;
+  --honey: #f0b43c;
+  --honey-wash: #3a2e15;
+  --honey-ink: #f6cf7c;
+  --cta: #f0b43c;
+  --cta-ink: #15212c;
+  --cta-2: #15212c;
+  --red: #ff9a94;
+  --red-wash: #43211f;
+  --green: #86d8ab;
+  --green-wash: #17382a;
+  --bar: #c58d2c;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+/* ---------- Logotip ---------- */
+.logo .bee-lines path {
+  stroke: #a56a0e;
+  stroke-width: 11;
+}
+.logo .bee-lines .antenna {
+  fill: none;
+  stroke: #d2921b;
+  stroke-width: 26;
+}
+/* Tilla ustidan har bir necha soniyada nur yugurib o'tadi, uchqunlar navbat bilan yonadi. */
+.logo .shine {
+  transform: translateX(-260px) skewX(-24deg);
+  animation: shine 3.6s ease-in-out infinite;
+}
+@keyframes shine {
+  0%,
+  35% {
+    transform: translateX(-260px) skewX(-24deg);
+  }
+  80%,
+  100% {
+    transform: translateX(1240px) skewX(-24deg);
+  }
+}
+.logo .sparkles path {
+  fill: #fff;
+  opacity: 0;
+  animation: sparkle 3.6s ease-in-out infinite;
+}
+.logo .sparkles g:nth-child(1) path {
+  animation-delay: 1.5s;
+}
+.logo .sparkles g:nth-child(2) path {
+  animation-delay: 2.1s;
+}
+.logo .sparkles g:nth-child(3) path {
+  animation-delay: 2.6s;
+}
+@keyframes sparkle {
+  0%,
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-30deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1) rotate(10deg);
+  }
+}

@@ -1,3 +1,5 @@
+import { brand } from '@brand/brand';
+import { itemName } from '../shared/cart.ts';
 import { km, money, prettyPhone } from '../shared/format.ts';
 import { actionLabel, nextStatus, statusLabel } from '../shared/pricing.ts';
 import type { Order, Role } from '../shared/types.ts';
@@ -18,7 +20,7 @@ function cafeText(o: Order): string {
     `<b>${o.status === 'new' ? '🔔 Yangi buyurtma' : 'Buyurtma'} №${o.id}</b>`,
     `Holati: <b>${statusLabel(o.status, o.type)}</b>${o.cancelReason ? ` (${esc(o.cancelReason)})` : ''}`,
     '',
-    ...o.items.map((i) => `• ${esc(i.name)}${i.unit ? ` (${esc(i.unit)})` : ''} × ${i.qty} = ${money(i.price * i.qty)}`),
+    ...o.items.map((i) => `• ${esc(itemName(i))}${i.unit ? ` (${esc(i.unit)})` : ''} × ${i.qty} = ${money(i.price * i.qty)}`),
     '',
   ];
   if (o.discount) lines.push(`Chegirma (${esc(o.promoCode ?? '')}): −${money(o.discount)}`);
@@ -80,7 +82,7 @@ function courierMessage(o: Order, courierId: number): { text: string; reply_mark
     `👤 ${esc(o.customerName)}`,
     `📞 ${prettyPhone(o.phone).replace(/\u00a0/g, '')}`,
     '',
-    ...o.items.map((i) => `• ${esc(i.name)} × ${i.qty}`),
+    ...o.items.map((i) => `• ${esc(itemName(i))} × ${i.qty}`),
     '',
     o.paymentMethod === 'cash'
       ? cash
@@ -199,7 +201,7 @@ function customerText(o: Order, about: 'status' | 'payment'): string {
     case 'ready':
       return `🎁 ${n} buyurtmangiz tayyor, olib ketishingiz mumkin.`;
     case 'done':
-      return `🍯 ${n} buyurtma yakunlandi. Yoqimli ishtaha! Shirinliklarni baholasangiz, xursand boʻlamiz.`;
+      return `${brand.emoji.done} ${n} buyurtma yakunlandi. Yoqimli ishtaha! ${brand.Item}larni baholasangiz, xursand boʻlamiz.`;
     default:
       return `❌ ${n} buyurtmangiz bekor qilindi.${o.cancelReason ? ` Sababi: ${esc(o.cancelReason)}.` : ''}`;
   }

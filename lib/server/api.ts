@@ -283,7 +283,8 @@ admin.post('/images', imageLimit, async (c) => {
 function crud(path: string, table: string, schema: z.ZodType, columns: Record<string, string>) {
   const fields = Object.keys(columns);
   const cols = Object.values(columns);
-  const values = (data: Record<string, unknown>) => fields.map((f) => data[f]);
+  // pg massivni Postgres massiviga aylantiradi, jsonb ustunga esa JSON matni kerak.
+  const values = (data: Record<string, unknown>) => fields.map((f) => (Array.isArray(data[f]) ? JSON.stringify(data[f]) : data[f]));
   const guard = (e: { code?: string; constraint?: string }) => {
     if (e.code === '23505') throw new UserError('Bunday kod allaqachon bor');
     if (e.code === '23503') throw new UserError('Boʻlim topilmadi');
@@ -318,7 +319,7 @@ function crud(path: string, table: string, schema: z.ZodType, columns: Record<st
 
 crud('/products', 'products', v.productSchema, {
   categoryId: 'category_id', name: 'name', description: 'description', price: 'price', oldPrice: 'old_price',
-  unit: 'unit', image: 'image', available: 'available', popular: 'popular',
+  unit: 'unit', image: 'image', available: 'available', popular: 'popular', options: 'options',
 });
 admin.delete('/categories/:id', async (c) => {
   const { rowCount } = await (await db()).query(

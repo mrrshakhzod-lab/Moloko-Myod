@@ -10,7 +10,7 @@ import { startTelegram, tg } from '@/lib/client/tg';
 import { Cafe } from './Cafe';
 import { CartPage } from './Cart';
 import { CheckoutPage } from './Checkout';
-import { Bee, Logo } from './Logo';
+import { Logo, Mark } from '@brand/Logo';
 import { Favorites, Menu } from './Menu';
 import { OrderPage, OrdersTab } from './Orders';
 import { ProductPage } from './ProductPage';
@@ -137,7 +137,7 @@ export function App() {
       <div className="splash">
         {loadError ? (
           <div role="alert">
-            <Bee />
+            <Mark />
             <p>{loadError}</p>
             <Button onClick={() => load()}>Qayta urinish</Button>
           </div>

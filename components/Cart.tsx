@@ -1,7 +1,9 @@
 'use client';
 
+import { brand } from '@brand/brand';
 import { ShoppingBag, TicketPercent, X } from 'lucide-react';
 import { useState } from 'react';
+import { itemName } from '@/lib/shared/cart';
 import { money } from '@/lib/shared/format';
 import { isOpenAt, promoDiscount } from '@/lib/shared/pricing';
 import { api } from '@/lib/client/api';
@@ -88,7 +90,7 @@ export function CartPage() {
       <Empty
         icon={<ShoppingBag size={34} />}
         title="Savat boʻsh"
-        text="Menyudan yoqqan shirinligingizni tanlang."
+        text={`Menyudan yoqqan ${brand.item}ni tanlang.`}
         action={<Button onClick={() => setTab('menu')}>Menyuni ochish</Button>}
       />
     );
@@ -100,7 +102,7 @@ export function CartPage() {
       ? `Yopiqmiz, ${s.openTime} da ochilamiz`
       : 'Hozircha buyurtma olmayapmiz'
     : subtotal === 0
-      ? 'Savatdagi shirinliklar tugagan'
+      ? `Savatdagi ${brand.item}lar tugagan`
       : shortBy > 0
         ? `Yana ${money(shortBy)}lik qoʻshing`
         : '';
@@ -117,20 +119,20 @@ export function CartPage() {
         </button>
       </div>
       <ul className="cart-list">
-        {lines.map(({ product: p, qty }) => (
-          <li key={p.id} className={p.available ? '' : 'sold-out'}>
+        {lines.map(({ key, product: p, option, price, qty }) => (
+          <li key={key} className={p.available ? '' : 'sold-out'}>
             <div className="thumb">
               <Photo src={p.image} />
             </div>
             <div className="cart-info">
               <strong>{p.name}</strong>
-              <span className="muted">{p.available ? p.unit : 'Tugagan'}</span>
+              <span className="muted">{p.available ? [option, p.unit].filter(Boolean).join(' · ') : 'Tugagan'}</span>
               <div className="row-between">
-                <span className="price">{money(p.price * qty)}</span>
+                <span className="price">{money(price * qty)}</span>
                 {p.available ? (
-                  <Stepper qty={qty} onChange={(q) => setQty(p.id, q)} name={p.name} />
+                  <Stepper qty={qty} onChange={(q) => setQty(key, q)} name={itemName({ name: p.name, option })} />
                 ) : (
-                  <button type="button" className="text-btn" onClick={() => setQty(p.id, 0)}>
+                  <button type="button" className="text-btn" onClick={() => setQty(key, 0)}>
                     Olib tashlash
                   </button>
                 )}
@@ -142,7 +144,7 @@ export function CartPage() {
       {me && <PromoField />}
       <dl className="totals">
         <div>
-          <dt>Shirinliklar</dt>
+          <dt>{brand.Item}lar</dt>
           <dd>{money(subtotal)}</dd>
         </div>
         {promo && promoOk && (

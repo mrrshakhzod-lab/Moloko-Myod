@@ -1,8 +1,21 @@
-# Moloko Myod — Telegram mini app
+# Restoranlar uchun Telegram mini app (Moloko Myod, DE MOOD)
 
-Shirinliklar kafesi uchun buyurtma va yetkazib berish ilovasi. Egasi dasturchi emas: u bilan oddiy o'zbek tilida, texnik atamalarsiz gaplashing, biror narsa kerak bo'lsa qadamma-qadam qo'llanma bering. Ilovadagi barcha matnlar o'zbekcha (lotin, `ʻ` va `ʼ` belgilari bilan).
+Kafe va restoranlar uchun buyurtma va yetkazib berish ilovasi. Egasi dasturchi emas: u bilan oddiy oʻzbek tilida, texnik atamalarsiz gaplashing, biror narsa kerak boʻlsa qadamma-qadam qoʻllanma bering. Ilovadagi barcha matnlar oʻzbekcha (lotin, `ʻ` va `ʼ` belgilari bilan).
 
-Brendning filiallari ko'p, bu bot faqat **Vobkent** filiali uchun. Filial nomi panelda («Kafe maʼlumotlari → Filial», `settings.branch`), logotip ostida, bot nomi va tavsifida chiqadi. Boshqa filialga alohida bot, alohida Vercel loyihasi va baza kerak: `lib/server/seed.ts` dagi `branch`, manzil va joylashuvni almashtiring.
+## Restoranlar (brendlar)
+
+Bitta dastur, har restoranning o'z papkasi bor: `brands/<nom>/`. Qaysi biri yig'ilishini `BRAND` o'zgaruvchisi hal qiladi, yozilmasa `moloko`.
+
+- `brand.ts` (so'zlar, emoji, misollar), `seed.ts` (boshlang'ich menyu va sozlamalar), `Logo.tsx` (`Logo`, `Mark`), `theme.css` (ranglar, shrift, peshlavha), `public/` (rasmlar, `icon.svg`; yig'ishda umumiy `public/` ga ko'chadi, u gitda yo'q).
+- Kodda `@brand/...` deb ulanadi (`next.config.ts`). Umumiy kodga restoran nomi yoki «shirinlik» kabi so'z yozmang: `brand.item`.
+- Yangi restoran: papkani nusxalab o'zgartiring, `tests/e2e/<nom>.mjs` yozing, alohida Vercel loyihasi va baza oching, loyihaga `BRAND=<nom>` qo'ying.
+- Umumiy kod o'zgarsa, hamma brend sinovdan o'tsin: `npm run e2e` va `BRAND=demood npm run e2e`.
+
+**DE MOOD** (`demood`): pitsa, vafli, muzqaymoq, ichimliklar. Buxoro shahri va Vobkentda filiali bor. Hali sotilmagan, egasiga ko'rsatish uchun namuna: menyu va narxlar Instagramidan, telefon, manzil, ish vaqti, yetkazish narxi va aksiyalar namuna. Kelishuvgacha faqat egasiga ko'rsatiladi.
+
+**Moloko Myod** (`moloko`): shu hujjatning qolgan qismi asosan u haqida.
+
+Brendning filiallari ko'p, bu bot faqat **Vobkent** filiali uchun. Filial nomi panelda («Kafe maʼlumotlari → Filial», `settings.branch`), logotip ostida, bot nomi va tavsifida chiqadi. Boshqa filialga alohida bot, alohida Vercel loyihasi va baza kerak: `brands/<nom>/seed.ts` dagi `branch`, manzil va joylashuvni almashtiring.
 
 ## Deploy
 
@@ -49,6 +62,7 @@ npm run local      # vaqtinchalik Postgres + soxta Telegram bilan, http://localh
 npm run typecheck
 npm test           # narx, vaqt, format, Telegram imzosi
 npm run e2e        # build + API va brauzer sinovi, rasmlar .local/shots ga tushadi
+BRAND=demood npm run local   # boshqa restoran, bazasi ham alohida
 ```
 
 Brauzer sinovi `playwright` global o'rnatilgan bulut muhitida ishlaydi. Deploy'dan oldin uchalasi ham o'tishi kerak.
@@ -61,4 +75,5 @@ Brauzer sinovi `playwright` global o'rnatilgan bulut muhitida ishlaydi. Deploy'd
 - Rasmlar bazada (`images`), ochiqlari `/api/img/:id` orqali abadiy keshlanadi, to'lov cheklari `private` va faqat adminga beriladi.
 - Kirish: har so'rovda `Authorization: tma <initData>`, imzo `lib/server/telegram.ts` da tekshiriladi.
 - Masofa to'g'ri chiziq × 1,3 (`ROAD_FACTOR`). Xarita OpenStreetMap, kalit kerak emas.
-- Dizayn ranglari `app/globals.css` boshida, kafe peshlavhasidan olingan. Logotip `components/Logo.tsx`.
+- Mahsulotning tanlanadigan turlari (ta'mi, o'lchami) `products.options` da, savat kaliti va narxi `lib/shared/cart.ts` da. Turlari bo'lsa, asosiy narx eng arzon turiniki.
+- Dizayn: umumiy uslub `app/globals.css`, ranglar va logotip `brands/<nom>/`.

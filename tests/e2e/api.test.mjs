@@ -321,3 +321,31 @@ test('statistika va botni sozlash', async () => {
   assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test', name: 'Moloko Myod Vobkent', admins: 2 });
   assert.ok((await calls()).some((c) => c.method === 'setWebhook' && c.body.url === 'https://local.test/api/bot'));
 });
+
+test('turlari bor mahsulot: narxni tanlangan tur belgilaydi', async () => {
+  const [cat] = (await A('GET', '/admin/catalog')).body.categories;
+  const ice = {
+    categoryId: cat.id, name: 'Muzqaymoq', description: '', price: 1, oldPrice: 99000, unit: '', image: null, available: true, popular: false,
+    options: [{ name: 'Katta', price: 20000 }, { name: 'Kichik', price: 12000 }],
+  };
+  assert.match((await A('POST', '/admin/products', { ...ice, options: [ice.options[0], { name: 'katta', price: 5 }] })).body.error, /bir xil/);
+  assert.match((await A('POST', '/admin/products', { ...ice, options: [{ name: ' ', price: 5 }] })).body.error, /nom yozing/);
+  const { id } = (await A('POST', '/admin/products', ice)).body;
+  const eater = client({ id: 7_700_000_001, first_name: 'Lola' });
+  const p2 = (await eater('GET', '/bootstrap')).body.products.find((x) => x.id === id);
+  assert.deepEqual([p2.price, p2.oldPrice, p2.options], [12000, null, ice.options], 'asosiy narx eng arzon turiniki');
+
+  const buy = (items, expectedTotal) => eater('POST', '/orders', order({ items, expectedTotal }));
+  assert.equal((await buy([{ productId: id, qty: 1 }], 12000)).body.code, 'stale', 'turi tanlanmagan');
+  assert.match((await buy([{ productId: id, option: 'Ulkan', qty: 1 }], 12000)).body.error, /Muzqaymoq \(Ulkan\)/);
+  assert.equal((await buy([{ productId: products[0].id, option: 'Katta', qty: 1 }], products[0].price)).body.code, 'stale', 'turi yoʻq mahsulot');
+  assert.equal((await buy([{ productId: id, option: 'Katta', qty: 1 }, { productId: id, option: 'Katta', qty: 1 }], 40000)).status, 400);
+  assert.equal((await buy([{ productId: id, option: 'Katta', qty: 1 }], 12000)).body.code, 'stale', 'arzon tur narxini yuborib boʻlmaydi');
+  const ok = await buy([{ productId: id, option: 'Katta', qty: 1 }, { productId: id, option: 'Kichik', qty: 2 }], 44000);
+  assert.equal(ok.status, 201);
+  assert.deepEqual(ok.body.items.map((i) => [i.name, i.option, i.price, i.qty]), [['Muzqaymoq', 'Katta', 20000, 1], ['Muzqaymoq', 'Kichik', 12000, 2]]);
+  await wait(300);
+  assert.match((await calls()).filter((c) => c.method === 'sendMessage').at(-1).body.text, /• Muzqaymoq \(Kichik\) × 2/);
+  await eater('POST', `/orders/${ok.body.id}/cancel`);
+  await A('DELETE', `/admin/products/${id}`);
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import { brand } from '@brand/brand';
 import { Banknote, Bike, CreditCard, MapPin, Phone, Store } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { deliveryLimit, groupDigits, km, money, normalizePhone, prettyPhone } from '@/lib/shared/format';
@@ -100,7 +101,7 @@ export function CheckoutPage({ picking, setPicking }: { picking: boolean; setPic
       const order = await api.post<Order>('/orders', {
         type,
         clientKey: clientKey.current,
-        items: lines.filter((l) => l.product.available).map((l) => ({ productId: l.product.id, qty: l.qty })),
+        items: lines.filter((l) => l.product.available).map((l) => ({ productId: l.product.id, option: l.option, qty: l.qty })),
         promoCode: promo && promoOk ? promo.code : null,
         customerName: name,
         phone: normalized,
@@ -266,7 +267,7 @@ export function CheckoutPage({ picking, setPicking }: { picking: boolean; setPic
 
       <dl className="totals">
         <div>
-          <dt>Shirinliklar</dt>
+          <dt>{brand.Item}lar</dt>
           <dd>{money(subtotal)}</dd>
         </div>
         {discount > 0 && (

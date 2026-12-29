@@ -98,7 +98,7 @@ export function Logo({ className = '' }: { className?: string }) {
   );
 }
 
-export function Bee({ className = '' }: { className?: string }) {
+export function Mark({ className = '' }: { className?: string }) {
   return (
     <svg className={`logo ${className}`} viewBox="862 0 316 330" aria-hidden="true">
       <path className="ink" d={SWOOSH} />

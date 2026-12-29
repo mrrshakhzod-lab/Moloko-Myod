@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ROAD_FACTOR } from '@/lib/shared/pricing';
 import { locate } from '@/lib/client/tg';
 import { useShop } from '@/lib/client/store';
-import { Bee } from './Logo';
+import { Mark } from '@brand/Logo';
 
 export interface Point {
   lat: number;
@@ -18,7 +18,7 @@ const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 function MapPin() {
   return (
     <span className="map-pin" aria-hidden="true">
-      <Bee />
+      <Mark />
     </span>
   );
 }

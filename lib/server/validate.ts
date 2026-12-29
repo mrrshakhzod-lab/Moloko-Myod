@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { ROLES } from '../shared/types.ts';
+import { cartKey } from '../shared/cart.ts';
 import { normalizePhone } from '../shared/format.ts';
+import { ROLES } from '../shared/types.ts';
 
 // O'z matnimiz yozilmagan joyda inglizcha standart xato chiqmasin.
 z.config({ customError: () => 'Maʼlumotlarni tekshirib, qayta kiriting' });
@@ -14,7 +15,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Vaqtni 09:00 koʻrin
 /** Faqat o'zimizdagi rasmlar: tashqi havola qabul qilinmaydi. */
 const image = z
   .string()
-  .regex(/^(\/api\/img\/[0-9a-f-]{36}|\/samples\/[a-z]+\.svg)$/)
+  .regex(/^(\/api\/img\/[0-9a-f-]{36}|\/samples\/[a-z0-9-]+\.(svg|webp))$/)
   .nullable();
 const phone = z.string().transform((v, ctx) => {
   const p = normalizePhone(v);
@@ -28,10 +29,10 @@ const phone = z.string().transform((v, ctx) => {
 const orderBase = z.object({
   clientKey: z.uuid(),
   items: z
-    .array(z.object({ productId: z.number().int().positive(), qty: z.number().int().min(1).max(99) }))
+    .array(z.object({ productId: z.number().int().positive(), option: text(30).default(''), qty: z.number().int().min(1).max(99) }))
     .min(1, 'Savat boʻsh')
     .max(50)
-    .refine((a) => new Set(a.map((i) => i.productId)).size === a.length),
+    .refine((a) => new Set(a.map((i) => cartKey(i.productId, i.option))).size === a.length),
   promoCode: text(30).nullable(),
   customerName: required(60, 'Ismingizni yozing'),
   phone,
@@ -75,7 +76,14 @@ export const productSchema = z
     image,
     available: z.boolean(),
     popular: z.boolean(),
+    options: z
+      .array(z.object({ name: required(30, 'Har bir turga nom yozing'), price: sum.min(1, 'Har bir turga narx yozing') }))
+      .max(12, 'Eng koʻpi 12 ta tur')
+      .refine((o) => new Set(o.map((x) => x.name.toLowerCase())).size === o.length, 'Turlarning nomi bir xil boʻlmasin')
+      .default([]),
   })
+  // Turlari bor mahsulotning asosiy narxi eng arzon turiniki, umumiy chegirma esa boʻlmaydi.
+  .transform((p) => (p.options.length ? { ...p, price: Math.min(...p.options.map((o) => o.price)), oldPrice: null } : p))
   .refine((p) => p.oldPrice === null || p.oldPrice > p.price, 'Eski narx yangi narxdan katta boʻlishi kerak');
 
 export const bannerSchema = z.object({

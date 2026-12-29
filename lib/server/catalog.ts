@@ -17,7 +17,7 @@ export async function listCategories(all: boolean): Promise<Category[]> {
 export async function listProducts(all: boolean): Promise<Product[]> {
   const { rows } = await (await db()).query(
     `SELECT p.id, p.category_id AS "categoryId", p.name, p.description, p.price, p.old_price AS "oldPrice",
-            p.unit, p.image, p.available, p.popular, p.is_sample AS "isSample",
+            p.unit, p.options, p.image, p.available, p.popular, p.is_sample AS "isSample",
             round(r.rating, 1) AS rating, coalesce(r.n, 0) AS "reviewCount"
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
@@ -30,7 +30,7 @@ export async function listProducts(all: boolean): Promise<Product[]> {
 
 export async function listBanners(all: boolean): Promise<Banner[]> {
   const { rows } = await (await db()).query(
-    `SELECT id, title, text, image, promo_code AS "promoCode", active
+    `SELECT id, title, text, image, promo_code AS "promoCode", active, is_sample AS "isSample"
        FROM banners ${all ? '' : 'WHERE active'} ORDER BY sort, id`,
   );
   return rows;

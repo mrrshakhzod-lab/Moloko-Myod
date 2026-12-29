@@ -1,7 +1,9 @@
 'use client';
 
+import { brand } from '@brand/brand';
 import { Check, CircleCheckBig, Copy, ImageUp, Phone, ReceiptText, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
+import { cartKey, itemName, variants } from '@/lib/shared/cart';
 import { clock, dateTime, km, money, prettyCard, prettyPhone } from '@/lib/shared/format';
 import { statusFlow, statusLabel } from '@/lib/shared/pricing';
 import type { Order, OrderItem } from '@/lib/shared/types';
@@ -42,7 +44,7 @@ export function OrdersTab() {
                   <strong>№{o.id}</strong>
                   <StatusPill order={o} />
                 </span>
-                <span className="order-names">{o.items.map((i) => `${i.name} × ${i.qty}`).join(', ')}</span>
+                <span className="order-names">{o.items.map((i) => `${itemName(i)} × ${i.qty}`).join(', ')}</span>
                 <span className="row-between">
                   <span className="muted">{dateTime(o.createdAt)}</span>
                   <strong>{money(o.total)}</strong>
@@ -98,7 +100,7 @@ export function OrderSummary({ order: o, onItem }: { order: Order; onItem?: (i: 
               <Photo src={i.image} />
             </div>
             <div className="cart-info">
-              <strong>{i.name}</strong>
+              <strong>{itemName(i)}</strong>
               <span className="muted">
                 {i.qty} × {money(i.price)}
               </span>
@@ -223,10 +225,10 @@ export function OrderPage({ id, justPlaced }: { id: number; justPlaced?: boolean
     }
   }
   function repeat() {
-    const ok = o!.items.filter((i) => products.some((p) => p.id === i.productId && p.available));
-    if (!ok.length) return notify('Bu shirinliklar hozir menyuda yoʻq', 'error');
-    setCart(Object.fromEntries(ok.map((i) => [i.productId!, i.qty])));
-    if (ok.length < o!.items.length) notify('Baʼzi shirinliklar tugagan, qolganlari savatga qoʻshildi');
+    const ok = o!.items.filter((i) => products.some((p) => p.id === i.productId && p.available && variants(p).some((v) => v.option === i.option)));
+    if (!ok.length) return notify(`Bu ${brand.item}lar hozir menyuda yoʻq`, 'error');
+    setCart(Object.fromEntries(ok.map((i) => [cartKey(i.productId!, i.option), i.qty])));
+    if (ok.length < o!.items.length) notify(`Baʼzi ${brand.item}lar tugagan, qolganlari savatga qoʻshildi`);
     open({ name: 'cart' });
   }
 

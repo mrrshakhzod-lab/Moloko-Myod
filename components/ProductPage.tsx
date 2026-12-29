@@ -1,7 +1,9 @@
 'use client';
 
+import { brand } from '@brand/brand';
 import { Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { cartKey, itemName, priceVaries, variants } from '@/lib/shared/cart';
 import { dateTime, money } from '@/lib/shared/format';
 import type { Review } from '@/lib/shared/types';
 import { api } from '@/lib/client/api';
@@ -55,11 +57,16 @@ export function ReviewSheet({
 export function ProductPage({ id }: { id: number }) {
   const p = useShop((s) => s.data?.products.find((x) => x.id === id));
   const signedIn = useShop((s) => Boolean(s.data?.me));
-  const qty = useShop((s) => s.cart[id] ?? 0);
+  const cart = useShop((s) => s.cart);
+  const [option, setOption] = useState('');
   const { setQty, open } = useShop.getState();
   const [reviewing, setReviewing] = useState(false);
   const { data, reload } = useLoad<{ reviews: Review[]; canReview: boolean }>(signedIn && p ? `/products/${id}/reviews` : null);
-  if (!p) return <p className="page-note">Bu shirinlik menyudan olingan.</p>;
+  if (!p) return <p className="page-note">Bu {brand.item} menyudan olingan.</p>;
+  const all = variants(p);
+  const chosen = all.find((v) => v.option === option) ?? all[0];
+  const key = cartKey(p.id, chosen.option);
+  const qty = cart[key] ?? 0;
   const off = discountPercent(p);
   const mine = data?.reviews.find((r) => r.mine);
   return (
@@ -79,10 +86,26 @@ export function ProductPage({ id }: { id: number }) {
           )}
         </p>
         <p className="price big">
-          {money(p.price)}
+          {money(chosen.price)}
           {p.oldPrice && <s>{money(p.oldPrice)}</s>}
           {off > 0 && <span className="tag inline">−{off}%</span>}
         </p>
+        {p.options.length > 0 && (
+          <fieldset className="options">
+            <legend>Turini tanlang</legend>
+            {all.map((v) => {
+              const inCart = cart[cartKey(p.id, v.option)];
+              return (
+                <label key={v.option}>
+                  <input type="radio" name="option" checked={v === chosen} onChange={() => setOption(v.option)} />
+                  <span>{v.option}</span>
+                  {priceVaries(p) && <small>{money(v.price)}</small>}
+                  {inCart > 0 && <b aria-label={`savatda ${inCart} ta`}>{inCart}</b>}
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
         {p.description && <p className="description">{p.description}</p>}
 
         {data && (data.reviews.length > 0 || data.canReview) && (
@@ -106,13 +129,13 @@ export function ProductPage({ id }: { id: number }) {
           <Button disabled>Hozircha tugagan</Button>
         ) : qty ? (
           <>
-            <Stepper qty={qty} onChange={(q) => setQty(p.id, q)} name={p.name} />
-            <Button onClick={() => open({ name: 'cart' })} aside={money(p.price * qty)}>
+            <Stepper qty={qty} onChange={(q) => setQty(key, q)} name={itemName({ name: p.name, option: chosen.option })} />
+            <Button onClick={() => open({ name: 'cart' })} aside={money(chosen.price * qty)}>
               Savatga oʻtish
             </Button>
           </>
         ) : (
-          <Button onClick={() => setQty(p.id, 1)} aside={money(p.price)}>
+          <Button onClick={() => setQty(key, 1)} aside={money(chosen.price)}>
             Savatga qoʻshish
           </Button>
         )}
