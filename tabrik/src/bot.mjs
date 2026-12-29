@@ -203,7 +203,7 @@ async function autoText(store, token, c) {
   let step;
   if (auto?.seen) step = `✅ <b>Avto ishlayapti.</b> Bank xabarlarini oʻzim oʻqiyapman.`;
   else if (auto) step = connectedText(c.card);
-  else if (!me.can_connect_to_business) step = `⚡ <b>Avto: 1-qadam (3 tadan)</b>\n\n1. @BotFather ni oching.\n2. <code>/mybots</code> deb yozing va @${me.username} ni bosing.\n3. <b>Bot Settings</b>, keyin <b>Business Mode</b> ni bosing.\n4. <b>Turn on</b> ni bosing.\n\nShu yerga qaytib, ⚡ <b>Avto</b> ni yana bosing: 2-qadamni koʻrsataman.`;
+  else if (!me.can_connect_to_business) step = `⚡ <b>Avto: 1-qadam (3 tadan)</b>\n\n1. @BotFather ni oching.\n2. <code>/mybots</code> deb yozing va @${me.username} ni bosing.\n3. <b>Bot Settings</b>, keyin <b>Secretary Mode</b> ni bosing (eski nomi Business Mode).\n4. <b>Turn on</b> ni bosing.\n\nShu yerga qaytib, ⚡ <b>Avto</b> ni yana bosing: 2-qadamni koʻrsataman.`;
   else step = `⚡ <b>Avto: 2-qadam (3 tadan)</b>\n\n<b>A.</b> Karta xabarlari Telegramga kelsin: ${banks} ni ochib, telefon raqamingiz bilan roʻyxatdan oʻting. Kelayotgan boʻlsa, oʻtkazib yuboring.\n\n<b>B.</b> Meni ulang:\n1. Telegramni yangilang, <b>Sozlamalar</b> ga kiring.\n2. <b>Chat Automation</b> ni bosing (ruschada «Автоматизация чатов»). Koʻrinmasa: Telegram Business → Chatbots.\n3. Bot nomini yozing: <code>@${me.username}</code>\n4. <b>Faqat tanlangan chatlar</b> ni belgilang va ${banks} ni qoʻshing. Boshqa chatlarni qoʻshmang.\n5. Saqlang. Men 1 daqiqada «Ulandi» deb yozaman.`;
   return [`${step}\n\n${now}`, buttons];
 }
