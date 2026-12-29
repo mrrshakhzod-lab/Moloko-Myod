@@ -7,6 +7,7 @@ import { dateTime, dayMonth, km, money, prettyCard, prettyPhone } from '@/lib/sh
 import { actionLabel, deliveryFee, nextStatus } from '@/lib/shared/pricing';
 import type { Banner, Category, Order, OrderStatus, Product, Promo, Review, Role, Settings, Team as TeamData } from '@/lib/shared/types';
 import { api, message } from '@/lib/client/api';
+import { photoUrl } from '@/lib/client/photo';
 import { useShop, type Page } from '@/lib/client/store';
 import { confirmDialog, haptic, openExternal, tg } from '@/lib/client/tg';
 import { MapPicker, MapPreview } from '../MapView';
@@ -499,7 +500,7 @@ function Banners() {
           <li key={b.id}>
             {b.image && (
               <span className="thumb">
-                <img src={b.image} alt="" />
+                <img src={photoUrl(b.image)} alt="" />
               </span>
             )}
             <span>

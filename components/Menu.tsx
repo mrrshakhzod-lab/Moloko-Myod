@@ -7,14 +7,15 @@ import { priceVaries } from '@/lib/shared/cart';
 import { money } from '@/lib/shared/format';
 import { isOpenAt } from '@/lib/shared/pricing';
 import type { Banner, Product } from '@/lib/shared/types';
+import { photoUrl } from '@/lib/client/photo';
 import { cartLines, useShop } from '@/lib/client/store';
 import { haptic } from '@/lib/client/tg';
 import { Sign } from './Sign';
 import { Button, Empty, FavButton, Stepper } from './ui';
 
-export function Photo({ src, alt = '' }: { src: string | null; alt?: string }) {
+export function Photo({ src, alt = '', large }: { src: string | null; alt?: string; large?: boolean }) {
   return src ? (
-    <img src={src} alt={alt} loading="lazy" decoding="async" />
+    <img src={photoUrl(src, large)} alt={alt} loading="lazy" decoding="async" />
   ) : (
     <span className="no-photo" aria-hidden="true">
       <CakeSlice size={36} strokeWidth={1.4} />
@@ -105,7 +106,7 @@ function BannerCard({ banner: b }: { banner: Banner }) {
           </button>
         )}
       </div>
-      {b.image && <img src={b.image} alt="" />}
+      {b.image && <img src={photoUrl(b.image)} alt="" />}
     </div>
   );
 }

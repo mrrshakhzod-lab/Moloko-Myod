@@ -40,6 +40,14 @@ await page.getByRole('heading', { name: 'DE MOOD Vobkent' }).waitFor();
 await page.waitForTimeout(700);
 await shot(page, '01-menyu');
 await noOverflow(page, 'menyu');
+// Ro'yxatda yengil, taom sahifasida katta va tiniq rasm (telefon ekrani 1100-1300 nuqta)
+const width = (selector) => page.locator(selector).first().evaluate((img) => img.decode().then(() => img.naturalWidth));
+assert.equal(await width('.card-photo img'), 560);
+await page.locator('.card-photo img').first().click();
+assert.ok((await width('.hero-photo > img')) >= 1200, 'katta rasm tiniq boʻlsin');
+await page.waitForTimeout(500);
+await shot(page, '01b-taom');
+await page.getByRole('button', { name: 'Orqaga' }).click();
 await page.getByRole('button', { name: 'Muzqaymoq' }).click();
 await page.waitForTimeout(1200);
 await shot(page, '02-muzqaymoq');

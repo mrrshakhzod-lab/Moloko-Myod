@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import type { NextConfig } from 'next';
 
 // Bitta dastur, har restoranga o'z libosi: brands/<nom>. Ko'rsatilmasa Moloko Myod yig'iladi.
@@ -7,7 +8,12 @@ if (!/^[a-z]+$/.test(brand) || !existsSync(`brands/${brand}/brand.ts`)) throw ne
 
 const part = (file: string) => `./brands/${brand}/${file}`;
 
+// Rasmlar o'zgarsa manzili ham o'zgaradi (lib/client/photo.ts), shuning uchun telefonda uzoq saqlansa bo'ladi.
+const samples = createHash('sha256');
+for (const file of readdirSync(part('public/samples')).sort()) samples.update(file).update(readFileSync(part(`public/samples/${file}`)));
+
 export default {
+  env: { SAMPLES_VERSION: samples.digest('hex').slice(0, 8) },
   turbopack: {
     resolveAlias: {
       '@brand/brand': part('brand.ts'),
@@ -17,6 +23,6 @@ export default {
     },
   },
   headers: async () => [
-    { source: '/samples/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }] },
+    { source: '/samples/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   ],
 } satisfies NextConfig;

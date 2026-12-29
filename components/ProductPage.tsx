@@ -72,7 +72,7 @@ export function ProductPage({ id }: { id: number }) {
   return (
     <>
       <div className="hero-photo">
-        <Photo src={p.image} alt={p.name} />
+        <Photo src={p.image} alt={p.name} large />
         <FavButton id={p.id} />
       </div>
       <div className="product-body">

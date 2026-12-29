@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type Reac
 import { groupDigits } from '@/lib/shared/format';
 import { api } from '@/lib/client/api';
 import { shrinkImage } from '@/lib/client/image';
+import { photoUrl } from '@/lib/client/photo';
 import { useShop } from '@/lib/client/store';
 import { haptic } from '@/lib/client/tg';
 
@@ -335,7 +336,7 @@ export function ImageField({
       <span className="field-label">{label}</span>
       <div className={`image-field${wide ? ' wide' : ''}`}>
         <label className="image-drop">
-          {value && <img src={value} alt="" />}
+          {value && <img src={photoUrl(value)} alt="" />}
           <span className={value ? 'over' : ''}>
             {busy ? <LoaderCircle className="spin" size={22} /> : <ImagePlus size={22} />}
             {busy ? 'Yuklanmoqda…' : value ? 'Almashtirish' : 'Rasm tanlash'}
