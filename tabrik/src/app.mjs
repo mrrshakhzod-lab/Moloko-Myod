@@ -1,6 +1,7 @@
 import { LIMITS, plain } from '../public/catalog.js';
 import { handleUpdate, notifyReceipt, previewKey, setupBot, webhookSecret } from './bot.mjs';
-import { UserError, createOrder, getConfig, getOrder, isId, newId, orderView } from './orders.mjs';
+import { createHash } from 'node:crypto';
+import { UserError, createOrder, getConfig, getOrder, isId, newId, orderView, payMode, settle } from './orders.mjs';
 import { esc, loadToken, safeEqual } from './telegram.mjs';
 
 const json = (data, status = 200, headers = {}) =>
@@ -24,12 +25,16 @@ async function readFile(req, kind) {
 /** Bitta odam omborni to'ldirib yubormasin. Server uxlab uyg'onsa hisob noldan boshlanadi, shunisi yetarli. */
 const hits = new Map();
 function limit(ip, what, max, minutes) {
+  if (!under(ip, what, max, minutes)) throw new UserError('Juda koʻp soʻrov, birozdan keyin urinib koʻring', 429);
+}
+function under(ip, what, max, minutes) {
   const now = Date.now();
   const key = `${what}:${ip}`;
   const recent = (hits.get(key) ?? []).filter((t) => now - t < minutes * 60_000);
-  if (recent.length >= max) throw new UserError('Juda koʻp soʻrov, birozdan keyin urinib koʻring', 429);
+  if (recent.length >= max) return false;
   hits.set(key, [...recent, now]);
   if (hits.size > 5000) hits.clear();
+  return true;
 }
 
 const TITLE = (c) => `${c.to}, sizga tabrik bor`;
@@ -98,19 +103,26 @@ async function route(req, { store, page, ip }) {
   }
   if (is('POST', 'api', 'buyurtma')) {
     limit(ip, 'buyurtma', 15, 60);
-    return json(orderView(await createOrder(store, await req.json().catch(() => null))), 201);
+    return json(orderView(await createOrder(store, await req.json().catch(() => null)), await payMode(store)), 201);
   }
-  if (is('GET', 'api', 'buyurtma', '*')) return json(orderView(await getOrder(store, id)));
+  if (is('GET', 'api', 'buyurtma', '*')) return json(orderView(...(await Promise.all([getOrder(store, id), payMode(store)]))));
   if (is('POST', 'api', 'buyurtma', '*', 'chek')) {
     limit(ip, 'chek', 12, 60);
     const o = await getOrder(store, id);
-    if (o.status === 'ochiq' || o.status === 'tekshiruv') return json(orderView(o));
+    const how = await payMode(store);
+    if (o.status === 'ochiq' || o.status === 'tekshiruv') return json(orderView(o, how));
     if (o.receipts >= 5) throw new UserError('Chek juda koʻp yuborildi. Tabrikni qaytadan yasang', 429);
     const file = Number(req.headers.get('content-length') ?? 0) > 0 || req.headers.get('content-type') === 'image/jpeg' ? await readFile(req, 'rasm') : null;
-    const next = { ...o, status: 'tekshiruv', receipts: o.receipts + 1 };
-    await notifyReceipt(store, url.origin, next, file);
-    await store.set(`buyurtma/${id}`, next);
-    return json(orderView(next));
+    const used = file && !(await store.add(`chek/${createHash('sha256').update(file.bytes).digest('hex')}`, { id, at: Date.now() }));
+    const checking = { ...o, status: 'tekshiruv', receipts: o.receipts + 1 };
+    // Chekka ishonish: yangi rasm, birinchi urinish va bir odamga kuniga 3 tagacha. Qolganini egasi ko'radi.
+    const trust = how === 'chek' && file && !used && o.status === 'tolov' && under(ip, 'ishonch', 3, 24 * 60);
+    await notifyReceipt(store, url.origin, trust ? { ...checking, status: 'ochiq', paid: false } : checking, file, { how, used });
+    // Xabar ketguncha bank xabari kelib, tabrik ochilib ulgurgan bo'lishi mumkin
+    const fresh = await getOrder(store, id);
+    if (fresh.status === 'ochiq') return json(orderView(fresh, how));
+    await store.set(`buyurtma/${id}`, checking);
+    return json(orderView(trust ? await settle(store, id, 'ochiq', { paid: false }) : checking, how));
   }
   if (is('GET', 'api', 'tabrik', '*')) return json(await openCard(store, id, url, ip));
   if (is('POST', 'api', 'bot')) {

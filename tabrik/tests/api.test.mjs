@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { start } from '../scripts/local.mjs';
 import { PRICES, total } from '../public/catalog.js';
 import { pieces } from '../public/gaplar.js';
+import { parseIncome } from '../src/bank.mjs';
 import { parseCard, webhookSecret } from '../src/bot.mjs';
 
 const TOKEN = '123456:SINOV_sinov_SINOV_sinov_1234567';
@@ -24,7 +25,11 @@ const tg = (update, secret = webhookSecret(TOKEN)) => post('/api/bot', update, {
 const write = (from, text) => tg({ message: { from: { id: from }, chat: { id: from, type: 'private' }, text } });
 const press = (from, data, photo = true) => tg({ callback_query: { id: 'q', from: { id: from }, data, message: { message_id: 7, ...(photo ? { photo: [] } : {}) } } });
 const last = (method = 'sendMessage') => S.calls.filter((c) => c.method === method).at(-1)?.body;
-const receipt = (id) => post(`/api/buyurtma/${id}/chek`, JPEG, { 'content-type': 'image/jpeg' });
+const receipt = (id, bytes = JPEG) => post(`/api/buyurtma/${id}/chek`, bytes, { 'content-type': 'image/jpeg' });
+const photo = (n) => Uint8Array.from([...JPEG, n, ip, 77]);
+const bank = (text, more = {}) => tg({ business_message: { message_id: 9, business_connection_id: 'ulanish', chat: { id: 500, type: 'private' }, from: { id: 500, is_bot: true, username: 'HUMOcardbot' }, text, ...more } });
+const humo = (n) => `🎉 Пополнение\n➕ ${n},00 UZS\n💳 HUMOCARD *1234\n📍 P2P\n🕓 12:30 29.12.2026\n💰 1.250.000,55 UZS`;
+const dots = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 
 before(async () => { S = await start(3191); });
 after(() => S.stop());
@@ -58,7 +63,8 @@ test('sozlanmaguncha buyurtma ham, sozlash ham yopiq', async () => {
   const bad = await post('/api/setup', {}, { 'x-setup-secret': process.env.SETUP_SECRET, 'x-bot-token': '123456:YAROQSIZ_yaroqsiz_yaroqsiz' });
   assert.equal(bad.status, 400);
   const ok = await post('/api/setup', {}, { 'x-setup-secret': process.env.SETUP_SECRET, 'x-bot-token': TOKEN, 'x-admin-code': CODE });
-  assert.deepEqual(ok.data, { bot: 'sinov_bot', admins: 0, karta: false, kod: true, rasm: 'qoʻyildi' });
+  assert.deepEqual(ok.data, { bot: 'sinov_bot', admins: 0, karta: false, kod: true, rasm: 'qoʻyildi', avto: false, tekshiruv: 'chek' });
+  assert.ok(last('setWebhook').allowed_updates.includes('business_message'));
   assert.ok(last('setMyProfilePhoto').rasm.size > 5000);
   assert.equal(last('setWebhook').url, `${S.base}/api/bot`);
   assert.ok(!JSON.stringify(await S.store.get('bot') ?? {}).includes(TOKEN), 'token ochiq saqlanmaydi');
@@ -78,10 +84,11 @@ test('egasi: kod bilan kiradi, kartani kiritadi, har qadamda yoʻl koʻrsatiladi
   await write(1, CARD_NO);
   assert.match(last().text, /ismini ham/);
   await write(1, `${CARD_NO} Aliyev Vali`);
-  assert.match(last().text, /Saqlandi[\s\S]*4 qadam/);
+  assert.match(last().text, /Saqlandi[\s\S]*⚡ <b>Avto/);
   assert.equal((await req('/api/narxlar')).data.open, true);
   await write(1, '❓ Qoʻllanma');
-  assert.match(last().text, /Pul tushdi, ochilsin/);
+  assert.match(last().text, /⚡ <b>Avto<\/b> ni bosib/);
+  await press(1, 'ishonch:0', false);
 });
 
 test('begona: 5 xato koddan keyin toʻgʻri kod ham oʻtmaydi', async () => {
@@ -195,4 +202,90 @@ test('toʻxtatish va narx almashtirish', async () => {
   assert.match(last().text, /25/);
   const { amount } = (await order()).data;
   assert.ok(amount > 25000 && amount < 25100);
+});
+
+test('bank xabaridan faqat kirim oʻqiladi', () => {
+  assert.equal(parseIncome(humo('35.013')), 35013);
+  assert.equal(parseIncome('🟢 Perevod na kartu\n➕ 35 013.00 UZS\n💳 ***2151\n🕓 29.12.26 12:30\n💵 70 001.00 UZS'), 35013);
+  assert.equal(parseIncome('Popolnenie scheta: 35013.00 UZS, karta ***1234. Ostatok: 90000.00 UZS'), 35013);
+  assert.equal(parseIncome('🔴 Oplata\n➖ 35 013.00 UZS\n💳 ***2151\n💵 70 001.00 UZS'), null);
+  assert.equal(parseIncome('Списание 35013.00 UZS'), null);
+  assert.equal(parseIncome('➕ 35 013.50 UZS'), null);
+  assert.equal(parseIncome('Kodingiz: 35013'), null);
+  assert.equal(parseIncome(undefined), null);
+});
+
+test('chekka ishonish: tabrik darrov ochiladi, soxtasi keyin yopiladi', async () => {
+  ip++;
+  await press(1, 'ishonch:1', false);
+  const [a, b] = [(await order()).data, (await order()).data];
+  assert.equal(a.how, 'chek');
+  assert.equal((await receipt(a.id, photo(1))).data.status, 'ochiq');
+  assert.match(last('sendPhoto').caption, /tabrik ochildi[\s\S]*Shoshilmang/);
+  assert.equal((await req(`/api/tabrik/${a.id}`)).data.state, 'ochiq');
+  assert.equal((await receipt(b.id, photo(1))).data.status, 'tekshiruv', 'boshqa odamning cheki oʻtmaydi');
+  assert.match(last('sendPhoto').caption, /avval ham yuborilgan/);
+  await write(1, '📊 Savdo');
+  assert.match(last().text, /koʻrilmagan: 1 ta/);
+  const c = (await order()).data;
+  assert.equal((await receipt(c.id, photo(2))).data.status, 'ochiq');
+  const all = last().reply_markup.inline_keyboard.flat().find((x) => x.callback_data.startsWith('hammasi')).callback_data;
+  await press(1, `yop:${a.id}`, false);
+  assert.equal((await req(`/api/tabrik/${a.id}`)).data.state, 'yopiq');
+  await press(1, all, false);
+  await write(1, '📊 Savdo');
+  assert.match(last().text, /koʻrilmagan: 1 ta/, 'keyin kelgani tasdiqlanib ketmaydi');
+  assert.equal((await receipt(a.id, photo(3))).data.status, 'tekshiruv', 'yopilgandan keyin chekka ishonilmaydi');
+  await post(`/api/buyurtma/${b.id}/chek`, new Uint8Array());
+  assert.equal((await req(`/api/buyurtma/${b.id}`)).data.status, 'tekshiruv', 'cheksiz ochilmaydi');
+  for (const n of [4, 5]) await receipt((await order()).data.id, photo(n));
+  assert.equal(last('sendPhoto').caption.includes('tabrik ochildi'), false, 'bir odamga 3 tagacha');
+});
+
+test('avto: bank xabari kelsa tabrik oʻzi ochiladi', async () => {
+  ip++;
+  await press(1, 'ishonch:0', false);
+  await write(1, '⚡ Avto');
+  assert.match(last().text, /1-qadam/);
+  S.business(true);
+  await write(1, '⚡ Avto');
+  assert.match(last().text, /2-qadam[\s\S]*@CardXabarBot/);
+  const o = (await order()).data;
+  const link = (user, on = true) => tg({ business_connection: { id: 'ulanish', user: { id: user }, is_enabled: on } });
+
+  await link(66);
+  assert.equal(await S.store.get('avto'), null, 'begona ulay olmaydi');
+  await link(1);
+  assert.match(last().text, /Ulandi/);
+
+  const before = S.calls.length;
+  await bank(humo(dots(o.amount)), { from: { id: 500, is_bot: true, username: 'SoxtaBankBot' } });
+  await bank(humo(dots(o.amount)), { from: { id: 500, is_bot: false, username: 'HUMOcardbot' } });
+  await bank(humo(dots(o.amount)), { from: { id: 9, is_bot: true, username: 'HUMOcardbot' } });
+  await bank(`🔴 Oplata\n➖ ${o.amount}.00 UZS`);
+  assert.equal(S.calls.length, before, 'soxta va chiqim xabarlariga javob ham, qayd ham yoʻq');
+  assert.equal((await req(`/api/tabrik/${o.id}`)).data.state, 'yopiq');
+
+  await bank(humo('1.000'));
+  assert.match(last().text, /oʻqidim: \+1/);
+  assert.equal((await order()).data.how, 'avto');
+  await bank(humo('5.000.000'));
+  assert.match(last().text, /oʻqidim/, 'shaxsiy kirim haqida yozilmaydi');
+
+  await bank(humo(dots(o.amount)));
+  assert.match(last().text, /oʻzi ochildi/);
+  assert.equal((await req(`/api/buyurtma/${o.id}`)).data.status, 'ochiq');
+  const count = S.calls.length;
+  await bank(humo(dots(o.amount)));
+  assert.equal(S.calls.length, count, 'takror xabar ikkinchi marta hisoblanmaydi');
+
+  const late = (await order()).data;
+  await receipt(late.id, photo(9));
+  assert.match(last('sendPhoto').caption, /Hech narsa qilmang/);
+  await bank(humo(dots(late.amount)));
+  assert.equal((await req(`/api/tabrik/${late.id}`)).data.state, 'ochiq');
+
+  await link(1, false);
+  assert.match(last().text, /uzildi/);
+  assert.equal((await order()).data.how, 'qolda');
 });

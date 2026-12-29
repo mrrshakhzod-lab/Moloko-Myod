@@ -15,7 +15,7 @@ export const isId = (s) => typeof s === 'string' && ID.test(s);
 
 export async function getConfig(store) {
   const c = (await store.get('config')) ?? {};
-  return { card: null, paused: false, admins: [], code: null, ...c, prices: { ...PRICES, ...c.prices } };
+  return { card: null, paused: false, trust: null, admins: [], code: null, ...c, prices: { ...PRICES, ...c.prices } };
 }
 
 function line(value, max, what, required = false) {
@@ -99,25 +99,52 @@ export async function getOrder(store, id) {
   return o;
 }
 
-export const orderView = (o) => ({ id: o.id, status: o.status, amount: o.amount, extras: o.extras, payTo: o.status === 'ochiq' ? null : o.payTo, to: o.card.to });
+/**
+ * To'lov qanday tekshiriladi:
+ * `avto`: bank xabarini bot o'qiydi, `chek`: chek kelishi bilan ochiladi, egasi keyin solishtiradi, `qolda`: egasi tasdiqlaydi.
+ */
+export async function payMode(store) {
+  const [c, auto] = await Promise.all([getConfig(store), store.get('avto')]);
+  if (auto?.seen) return c.trust === true ? 'chek' : 'avto';
+  return c.trust === false ? 'qolda' : 'chek';
+}
+
+export const orderView = (o, how) => ({ id: o.id, status: o.status, amount: o.amount, extras: o.extras, payTo: o.status === 'ochiq' ? null : o.payTo, to: o.card.to, how });
 
 const tashkentDay = (t) => new Date(t + 5 * 3_600_000).toISOString().slice(0, 10);
 
-/** `ochiq` bo'lsa sotuvga yoziladi, `rad` bo'lsa o'chiriladi. Ikki marta bosilsa ham bitta sotuv bo'lib qoladi. */
-export async function settle(store, id, status, now = Date.now()) {
+/**
+ * `ochiq` bo'lsa sotuvga yoziladi, `rad` bo'lsa o'chiriladi. Ikki marta bosilsa ham bitta sotuv bo'lib qoladi.
+ * `paid: false`: tabrik chekka ishonib ochildi, puli hali ko'rilmadi. Summasi band turadi, bank xabari kelsa tasdiqlanadi.
+ */
+export async function settle(store, id, status, { paid = true, now = Date.now() } = {}) {
   const o = await getOrder(store, id);
-  if (o.status === status) return o;
-  const next = { ...o, status, settledAt: now };
+  if (o.status === status && (status === 'rad' || o.paid || !paid)) return o;
+  const next = { ...o, status, paid: status === 'ochiq' && paid, settledAt: now };
+  if (status === 'ochiq') next.sale = o.sale ?? `sotuv/${tashkentDay(now)}/${o.amount}/${id}`;
+  else next.sale = null;
   await store.set(`buyurtma/${id}`, next);
-  if (status === 'ochiq') {
-    next.sale = `sotuv/${tashkentDay(now)}/${o.amount}/${id}`;
-    await store.set(next.sale, 1);
-    await store.set(`buyurtma/${id}`, next);
-    await store.del(`summa/${o.amount}`);
-  } else if (o.sale) {
-    await store.del(o.sale);
-  }
+  const pending = `ishonch/${o.amount}/${id}`;
+  if (next.sale) await store.set(next.sale, 1);
+  else if (o.sale) await store.del(o.sale);
+  if (status === 'ochiq' && !paid) await store.set(pending, { to: o.card.to, at: now });
+  else await store.del(pending);
+  if (next.paid) await store.del(`summa/${o.amount}`);
+  else await store.add(`summa/${o.amount}`, { id, at: now });
   return next;
+}
+
+/** Kartaga tushgan summa kimning buyurtmasi ekanini topib, ochadi. Boshqa kirimlar (oylik, qarz) hech kimga mos kelmaydi. */
+export async function settleByAmount(store, amount) {
+  const held = await store.get(`summa/${amount}`);
+  const o = held && (await store.get(`buyurtma/${held.id}`));
+  if (!o || o.amount !== amount || o.paid) return null;
+  return settle(store, o.id, 'ochiq');
+}
+
+/** Chekka ishonib ochilgan, puli hali tasdiqlanmagan tabriklar. */
+export async function unpaid(store) {
+  return Promise.all((await store.keys('ishonch/')).map(async (k) => ({ to: '', at: 0, ...(await store.get(k)), amount: Number(k.split('/')[1]), id: k.split('/')[2] })));
 }
 
 export async function sales(store, now = Date.now()) {

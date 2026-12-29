@@ -374,7 +374,7 @@ function copyRow(shown, value, kind = '') {
   return el('button', { type: 'button', className: `copy ${kind}`, onclick: () => copy(value, label) }, el('b', { textContent: shown }), label);
 }
 
-let poll;
+let poll, drawn;
 function drawPay(o) {
   const top = el('div', { className: 'top' }, el('button', { type: 'button', className: 'icon', aria: { label: 'Bosh sahifa' }, onclick: () => (location.hash = ''), innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' }), `${o.to} uchun tabrik`);
   if (o.status === 'ochiq') {
@@ -388,7 +388,7 @@ function drawPay(o) {
   }
   if (o.status === 'tekshiruv') {
     $('pay').replaceChildren(top, el('h2', { textContent: 'Toʻlov tekshirilyapti', tabIndex: -1 }), el('div', { className: 'status', innerHTML: '<svg class="wait" viewBox="0 0 44 70" aria-hidden="true"><path class="f" d="M22 2c9 13 12 19 12 25a12 12 0 0 1-24 0c0-6 5-12 12-25z" fill="#ff9d3c"/><path d="M12 42h20v28H12z" fill="#e2cda6"/></svg>' },
-      el('p', { textContent: `Chekingiz yetib bordi. ${money(o.amount)} tushganini koʻrishimiz bilan havola shu yerda chiqadi.` }),
+      el('p', { textContent: o.how === 'avto' ? `Chekingiz yetib bordi. ${money(o.amount)} tushishi bilan havola shu yerda oʻzi chiqadi, odatda 1–2 daqiqa.` : `Chekingiz yetib bordi. ${money(o.amount)} tushganini koʻrishimiz bilan havola shu yerda chiqadi.` }),
       el('p', { className: 'tip', textContent: 'Sahifani yopsangiz ham boʻladi: shu telefonda saytga qayta kirsangiz, tabrik «Mening tabriklarim»da turadi.' })));
     return;
   }
@@ -413,13 +413,18 @@ function drawPay(o) {
     el('ol', { className: 'do' },
       el('li', {}, el('h3', { textContent: 'Karta raqamidan nusxa oling' }), copyRow(o.payTo.number.replace(/(\d{4})(?=\d)/g, '$1 '), o.payTo.number), el('p', { textContent: `Karta egasi: ${o.payTo.owner}` })),
       el('li', {}, el('h3', { textContent: 'Aynan shu summani oʻtkazing' }), copyRow(money(o.amount), String(o.amount)), el('p', { textContent: 'Payme, Click yoki bank ilovangizdan. Yaxlitlamang: oxirgi raqamlar toʻlovingizni tanish uchun kerak.' })),
-      el('li', {}, el('h3', { textContent: 'Chek rasmini shu yerga yuboring' }), el('p', { textContent: 'Toʻlagach chiqqan sahifani skrinshot qilib oling.' }), upload, none, note)));
+      el('li', {}, ...(o.how === 'avto' && o.status === 'tolov'
+        ? [el('h3', { textContent: 'Shu sahifada kutib turing' }), el('p', { textContent: 'Pul tushishi bilan tabrik oʻzi ochiladi, odatda 1–2 daqiqa. 5 daqiqada ochilmasa, chek rasmini yuboring.' })]
+        : [el('h3', { textContent: 'Chek rasmini shu yerga yuboring' }), el('p', { textContent: o.how === 'chek' && o.status === 'tolov' ? 'Toʻlagach chiqqan sahifani skrinshot qiling. Yuborishingiz bilan tabrik ochiladi. Pul tushmagani koʻrinsa, yopib qoʻyiladi.' : 'Toʻlagach chiqqan sahifani skrinshot qilib oling.' })]), upload, none, note)));
 }
 function drawOrder(o) {
   remember(o);
-  drawPay(o);
+  // Holat o'zgarmasa qayta chizilmaydi: mijoz chek tanlayotgan bo'lsa, tugma qo'lidan ketmasin
+  const face = `${o.id} ${o.status} ${o.how}`;
+  if (drawn !== face) drawPay(o);
+  drawn = face;
   clearTimeout(poll);
-  if (o.status === 'tekshiruv') poll = setTimeout(() => refresh(o.id), 5000);
+  if (o.status !== 'ochiq') poll = setTimeout(() => refresh(o.id), document.hidden ? 30_000 : 5000);
 }
 async function refresh(id, first) {
   try {
@@ -440,7 +445,7 @@ document.addEventListener('visibilitychange', () => {
 function route() {
   const [name, arg] = location.hash.slice(1).split('/');
   clearTimeout(poll);
-  poll = null;
+  poll = drawn = null;
   stopTune();
   $('home').hidden = name === 'yasash' || name === 'tolov';
   form.hidden = name !== 'yasash';

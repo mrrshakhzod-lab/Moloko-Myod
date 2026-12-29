@@ -25,7 +25,7 @@ export async function start(port = 3100) {
     res.setHeader('content-type', 'application/json');
     if (req.url.includes('YAROQSIZ')) return res.end('{"ok":false,"description":"Unauthorized"}');
     calls.push({ method, body: data });
-    res.end(JSON.stringify({ ok: true, result: method === 'getMe' ? { id: 123456, username: 'sinov_bot' } : method === 'getUserProfilePhotos' ? { total_count: 0 } : { message_id: calls.length } }));
+    res.end(JSON.stringify({ ok: true, result: method === 'getMe' ? { id: 123456, username: 'sinov_bot', can_connect_to_business: mock.business ?? false } : method === 'getBusinessConnection' ? { id: data.business_connection_id, user: { id: 1 }, is_enabled: true } : method === 'getUserProfilePhotos' ? { total_count: 0 } : { message_id: calls.length } }));
   });
   await new Promise((r) => mock.listen(0, '127.0.0.1', r));
   process.env.TELEGRAM_API = `http://127.0.0.1:${mock.address().port}`;
@@ -46,7 +46,7 @@ export async function start(port = 3100) {
     res.end(data ?? 'Topilmadi');
   });
   await new Promise((r) => server.listen(port, r));
-  return { store, calls, base: `http://localhost:${port}`, stop: () => (server.close(), mock.close(), server.closeAllConnections()) };
+  return { store, calls, business: (on) => (mock.business = on), base: `http://localhost:${port}`, stop: () => (server.close(), mock.close(), server.closeAllConnections()) };
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) console.log('Ochildi:', (await start()).base);

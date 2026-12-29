@@ -104,12 +104,9 @@ const cases = {
     await p.reload();
     await p.getByText('3 qadam qoldi').waitFor();
     await p.locator('.upload input').setInputFiles(files[0]);
-    await p.getByText('Toʻlov tekshirilyapti').waitFor();
-    await shot(p, '5-kutish');
+    await p.getByText('Tabrik tayyor!').waitFor(); // chekka ishonish yoqilgan: darrov ochiladi
     const id = p.url().split('/').pop();
     assert.ok(S.calls.some((c) => c.method === 'sendPhoto' && c.body.caption.includes('Dilnoza opa')));
-    await approve(id);
-    await p.getByText('Tabrik tayyor!').waitFor();
     await shot(p, '6-tayyor');
     await p.goto(S.base);
     await p.locator('#mine').getByText('Dilnoza opa').waitFor();
@@ -266,9 +263,31 @@ const cases = {
   },
 };
 
+/** Umumiy sozlamani o'zgartiradi, shuning uchun qolganlaridan keyin yuradi. */
+const last = {
+  async 'avto: pul tushsa, kutib turgan sahifada tabrik oʻzi ochiladi'() {
+    await S.store.set('avto', { id: 'ulanish', user: 1, seen: 1 });
+    const id = await make({ to: 'Jasur' });
+    const { amount } = await (await fetch(`${S.base}/api/buyurtma/${id}`)).json();
+    const p = await phone();
+    await p.goto(`${S.base}/#tolov/${id}`);
+    await p.getByText('Shu sahifada kutib turing').waitFor();
+    await fits(p, 'avto toʻlov');
+    await shot(p, '17-avto');
+    const chek = await phone();
+    await chek.goto(`${S.base}/#tolov/${id}`);
+    await chek.locator('.upload input').setInputFiles(new URL('../public/og/muz.jpg', import.meta.url).pathname);
+    await chek.getByText('Toʻlov tekshirilyapti').waitFor();
+    await shot(chek, '5-kutish');
+    await fetch(`${S.base}/api/bot`, { method: 'POST', headers: { ...json, 'x-telegram-bot-api-secret-token': webhookSecret(TOKEN) }, body: JSON.stringify({ business_message: { message_id: 1, business_connection_id: 'ulanish', chat: { id: 5 }, from: { id: 5, is_bot: true, username: 'CardXabarBot' }, text: `Perevod na kartu\n➕ ${amount}.00 UZS\n💵 90 000.00 UZS` } }) });
+    await Promise.all([p, chek].map((x) => x.getByText('Tabrik tayyor!').waitFor()));
+    clean(p);
+  },
+};
+
 const only = process.argv[2];
 let bad = 0;
-await Promise.all(Object.entries(cases).filter(([n]) => !only || n.includes(only)).map(async ([name, run]) => {
+const runAll = (list) => Promise.all(Object.entries(list).filter(([n]) => !only || n.includes(only)).map(async ([name, run]) => {
   try {
     await run();
     console.log('✓', name);
@@ -277,6 +296,8 @@ await Promise.all(Object.entries(cases).filter(([n]) => !only || n.includes(only
     console.log('✗', name, '\n ', String(e.stack ?? e).split('\n').slice(0, 9).join('\n  '));
   }
 }));
+await runAll(cases);
+await runAll(last);
 await browser.close();
 S.stop();
 console.log(bad ? `UI: ${bad} ta xato` : 'UI: hammasi oʻtdi');
