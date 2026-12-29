@@ -768,7 +768,7 @@ const TEAM: { role: Role; title: string; text: string; one: string; command: str
 function suggestCode(role: Role): string {
   const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const random = [...crypto.getRandomValues(new Uint32Array(8))].map((n) => letters[n % letters.length]).join('');
-  return `${{ admin: 'MYOD', staff: 'XODIM', courier: 'KURYER' }[role]}-${random.slice(0, 4)}-${random.slice(4)}`;
+  return `${{ admin: 'ADMIN', staff: 'XODIM', courier: 'KURYER' }[role]}-${random.slice(0, 4)}-${random.slice(4)}`;
 }
 
 function Team() {

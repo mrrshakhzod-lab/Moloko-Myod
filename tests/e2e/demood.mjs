@@ -114,6 +114,19 @@ await page.getByText('40 sm', { exact: true }).click();
 await page.waitForTimeout(400);
 await shot(page, '08-olcham');
 
+// Xodim va kuryer kodlari shu yerda yaratiladi, boshqa restoran nomi chiqib qolmasin
+await admin.page.goto('http://localhost:3000/?admin=home');
+await admin.page.waitForSelector('.tabs');
+await admin.page.getByRole('radio', { name: 'Yana' }).or(admin.page.getByRole('tab', { name: 'Yana' })).first().click();
+await admin.page.getByRole('button', { name: /^Xodimlar/ }).click();
+for (const [button, start] of [[/^Admin kodini/, 'ADMIN-'], [/^Xodim kodini/, 'XODIM-'], [/^Kuryer kodini/, 'KURYER-']]) {
+  await admin.page.getByRole('button', { name: button }).click();
+  assert.ok((await admin.page.getByLabel('Yangi kod').inputValue()).startsWith(start));
+  await admin.page.keyboard.press('Escape');
+  await admin.page.waitForTimeout(400);
+}
+assert.doesNotMatch(await admin.page.locator('body').innerText(), /moloko|myod/i);
+
 const dark = await phone(browser, { id: id(), first_name: 'Tun' }, { scheme: 'dark' });
 await dark.page.waitForSelector('.card');
 await dark.page.waitForTimeout(700);
