@@ -26,13 +26,13 @@ export async function loadToken(store) {
   return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
 }
 
-export async function tg(token, method, payload = {}) {
+export async function tg(token, method, payload = {}, ms = 9000) {
   const form = payload instanceof FormData;
   const res = await fetch(`${process.env.TELEGRAM_API ?? 'https://api.telegram.org'}/bot${token}/${method}`, {
     method: 'POST',
     headers: form ? undefined : { 'content-type': 'application/json' },
     body: form ? payload : JSON.stringify(payload),
-    signal: AbortSignal.timeout(9000),
+    signal: AbortSignal.timeout(ms),
   });
   const json = await res.json();
   if (!json.ok) throw new Error(`${method}: ${json.description}`);

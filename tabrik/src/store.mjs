@@ -9,6 +9,13 @@ export function blobStore() {
     /** Kalit bo'sh bo'lsagina yozadi: ikki mijozga bitta summa tushib qolmaydi. */
     add: async (key, value) => (await s.setJSON(key, value, { onlyIfNew: true })).modified,
     del: (key) => s.delete(key),
+    /** Bir vaqtda faqat bitta nusxa ishlasin. Ochadigan funksiyani yoki (band bo'lsa) null qaytaradi. */
+    lock: async (key, ms) => {
+      const old = await s.getWithMetadata(key, { type: 'json' });
+      if (old?.data.until > Date.now()) return null;
+      const mine = await s.setJSON(key, { until: Date.now() + ms }, old ? { onlyIfMatch: old.etag } : { onlyIfNew: true });
+      return mine.modified ? async () => void (await s.setJSON(key, { until: 0 }, { onlyIfMatch: mine.etag })) : null;
+    },
     keys: async (prefix) => (await s.list({ prefix })).blobs.map((b) => b.key),
     getFile: async (key) => {
       const r = await s.getWithMetadata(key, { type: 'arrayBuffer' });
@@ -26,6 +33,11 @@ export function memoryStore() {
     set: async (k, v) => void m.set(k, copy(v)),
     add: async (k, v) => !m.has(k) && Boolean(m.set(k, copy(v))),
     del: async (k) => void m.delete(k),
+    lock: async (k, ms) => {
+      if (m.get(k)?.until > Date.now()) return null;
+      m.set(k, { until: Date.now() + ms });
+      return async () => void m.set(k, { until: 0 });
+    },
     keys: async (p) => [...m.keys()].filter((k) => k.startsWith(p)),
     getFile: async (k) => copy(m.get(k)),
     setFile: async (k, bytes, type) => void m.set(k, { bytes: Uint8Array.from(bytes), type }),

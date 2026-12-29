@@ -1,8 +1,9 @@
 import { LIMITS, plain } from '../public/catalog.js';
-import { handleUpdate, notifyReceipt, previewKey, setupBot, webhookSecret } from './bot.mjs';
+import { notifyReceipt, previewKey, setupBot } from './bot.mjs';
 import { createHash } from 'node:crypto';
 import { UserError, createOrder, getConfig, getOrder, isId, newId, orderView, payMode, settle } from './orders.mjs';
-import { esc, loadToken, safeEqual } from './telegram.mjs';
+import { pull } from './pochta.mjs';
+import { esc, safeEqual } from './telegram.mjs';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
@@ -24,6 +25,7 @@ async function readFile(req, kind) {
 
 /** Bitta odam omborni to'ldirib yubormasin. Server uxlab uyg'onsa hisob noldan boshlanadi, shunisi yetarli. */
 const hits = new Map();
+let pulled = 0;
 function limit(ip, what, max, minutes) {
   if (!under(ip, what, max, minutes)) throw new UserError('Juda koʻp soʻrov, birozdan keyin urinib koʻring', 429);
 }
@@ -61,7 +63,7 @@ async function openCard(store, id, url, ip) {
   return { state: 'ochiq', card: { ...open, photos: c.photos.map(media), voice: c.voice && media(c.voice) } };
 }
 
-async function route(req, { store, page, ip }) {
+async function route(req, { store, page, ip, talk }) {
   const url = new URL(req.url);
   const parts = url.pathname.split('/').filter(Boolean);
   const [root, what, id, action] = parts;
@@ -105,7 +107,15 @@ async function route(req, { store, page, ip }) {
     limit(ip, 'buyurtma', 15, 60);
     return json(orderView(await createOrder(store, await req.json().catch(() => null)), await payMode(store)), 201);
   }
-  if (is('GET', 'api', 'buyurtma', '*')) return json(orderView(...(await Promise.all([getOrder(store, id), payMode(store)]))));
+  if (is('GET', 'api', 'buyurtma', '*')) {
+    const [o, how] = await Promise.all([getOrder(store, id), payMode(store)]);
+    // Mijoz kutib turibdi: bank xabari yoki egasining javobi kelgan bo'lsa, daqiqani kutmay olib kelamiz
+    if (!(o.status === 'tekshiruv' || (o.status === 'tolov' && how === 'avto')) || Date.now() - pulled < 4000) return json(orderView(o, how));
+    pulled = Date.now();
+    const r = await pull(store, url.origin).catch((e) => void console.error('pochta:', String(e)));
+    if (r?.owner) await talk?.();
+    return json(orderView(r?.count ? await getOrder(store, id) : o, how));
+  }
   if (is('POST', 'api', 'buyurtma', '*', 'chek')) {
     limit(ip, 'chek', 12, 60);
     const o = await getOrder(store, id);
@@ -125,13 +135,6 @@ async function route(req, { store, page, ip }) {
     return json(orderView(trust ? await settle(store, id, 'ochiq', { paid: false }) : checking, how));
   }
   if (is('GET', 'api', 'tabrik', '*')) return json(await openCard(store, id, url, ip));
-  if (is('POST', 'api', 'bot')) {
-    const token = await loadToken(store);
-    if (!token || !safeEqual(req.headers.get('x-telegram-bot-api-secret-token') ?? '', webhookSecret(token))) return new Response(null, { status: 401 });
-    // Xato bo'lsa ham 200: aks holda Telegram shu xabarni takror yuboraveradi
-    await handleUpdate(store, url.origin, await req.json()).catch((e) => console.error('bot:', e));
-    return json({ ok: true });
-  }
   if (is('POST', 'api', 'setup')) {
     const secret = process.env.SETUP_SECRET;
     if (!secret || !safeEqual(req.headers.get('x-setup-secret') ?? '', secret)) return new Response(null, { status: 401 });
@@ -140,7 +143,7 @@ async function route(req, { store, page, ip }) {
   throw new UserError('Topilmadi', 404);
 }
 
-/** `page`: tabrik sahifasining HTML matnini beradi, `ip`: so'rov egasi. */
+/** `page`: tabrik sahifasining HTML matnini beradi, `ip`: so'rov egasi, `talk`: egasi yozganda suhbatni boshlaydi. */
 export async function handle(req, ctx) {
   try {
     return await route(req, ctx);

@@ -40,7 +40,7 @@ npx vercel deploy --prod --yes --token "$VERCEL_TOKEN"
 
 ## Netlify (sotilgandan keyingi bepul joy)
 
-Vercel'ning bepul tarifi savdoga ruxsat bermaydi, Netlify'niki beradi (oyiga 300 kredit, karta kerak emas, limit tugasa sayt keyingi oygacha to'xtaydi). Sotilganda kafe egasining o'z Netlify va Neon hisobiga o'tkaziladi. To'liq sinovdan o'tgan.
+Vercel'ning bepul tarifi savdoga ruxsat bermaydi, Netlify'niki beradi (oyiga 300 kredit, karta kerak emas, limit tugasa sayt keyingi oygacha to'xtaydi). Sotilganda kafe egasining o'z Netlify va Neon hisobiga o'tkaziladi. Sayt va baza sinovdan o'tgan, **lekin bot emas**: Telegram Netlify'ga ulana olmadi (Tabriknoma bo'limiga qarang), kafe ilovasi esa webhook bilan ishlaydi. Ko'chirishdan oldin buni tekshiring, kerak bo'lsa `tabrik/src/pochta.mjs` dagi usulni qo'llang.
 
 - Joylash: `scripts/netlify.sh <sayt-id>` sinov manziliga (kredit yemaydi), `--prod` bilan asosiy manzilga (15 kredit). Token `api.netlify.com` uchun Network secret'da.
 - Sinov sayti: `moloko-myod-sinov`, bazasi `moloko-sinov-db` (Vercel'dagi Neon, faqat development uchun `SINOV_` nomlari bilan). Akkauntdagi boshqa Netlify saytlariga tegilmaydi.
@@ -56,6 +56,7 @@ Kafelardan mustaqil kichik sayt: odam yaqiniga havola qilib yuboriladigan jonli 
 - Mijoz faqat **saytdan** foydalanadi, bot faqat egasiga (chek, tasdiq, karta, narxlar, savdo). Telegram qoidasi boʻyicha botda raqamli narsani karta orqali sotib boʻlmaydi (faqat Stars), shuning uchun botga xarid yoki sayt havolasini mijozlar uchun qoʻshmang.
 - Toʻlov: har buyurtmaga alohida summa (narx + 1..99 soʻm). Egasi bank ilovasida aynan shu summani koʻrib, botda «Pul tushdi, ochilsin»ni bosadi. Tasdiqlanmaguncha server tabrik matnini hech kimga bermaydi.
 - Egasi buyurtmalarni qarab oʻtirolmaydi, shuning uchun uch xil rejim bor (`payMode`): `avto` (karta xabarlari @HUMOcardbot yoki @CardXabarBot dan keladi, egasi shu chatni Telegram «Chat Automation» orqali botga ulaydi, summa mos kelsa tabrik oʻzi ochiladi), `chek` (standart: chek kelishi bilan ochiladi, egasi keyin «📊 Savdo»da solishtiradi), `qolda`. Botda «⚡ Avto» tugmasi qadamlarni tushuntiradi.
+- **Webhook ishlatilmaydi**: Telegram Netlify manzillariga ulana olmaydi («Connection timed out», 2026-yil 29-dekabrda 3 ta IP da tekshirilgan). Xabarlarni sayt oʻzi olib keladi (`src/pochta.mjs`, getUpdates): har daqiqada `netlify/functions/pochta.mjs`, mijoz toʻlovni kutayotganda uning soʻrovi bilan, egasi yozishayotganda `suhbat-background.mjs` (2 daqiqa jim boʻlsa tugaydi, 1 GB-soat = 10 kredit). Shuning uchun birinchi javob 1 daqiqagacha kechikadi.
 - Bank xabari `src/bank.mjs` da oʻqiladi. Faqat shu ikki botning xabari oʻqiladi, boshqa chatlar matni saqlanmasin va qayd etilmasin. Buning uchun @BotFather da botning Business Mode si yoqilgan boʻlishi kerak.
 - Narxlar `public/catalog.js` da, egasi botda oʻzgartirsa omborga yoziladi va oʻshanisi ishlaydi.
 - Sinov: `cd tabrik && npm install`, keyin `npm test` (server), `npm run ui` (brauzer, rasmlar `.local/tabrik`), `npm run local` (http://localhost:3100). Bezak oʻzgarsa `node scripts/og.mjs`.

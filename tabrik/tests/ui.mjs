@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { start } from '../scripts/local.mjs';
-import { webhookSecret } from '../src/bot.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SHOTS = new URL('../../.local/tabrik/', import.meta.url).pathname;
@@ -13,7 +12,14 @@ const S = await start(3193);
 const json = { 'content-type': 'application/json' };
 await S.store.set('config', { card: { number: '8600123456789012', owner: 'ALIYEV VALI' }, admins: [1] });
 await fetch(`${S.base}/api/setup`, { method: 'POST', headers: { 'x-setup-secret': process.env.SETUP_SECRET, 'x-bot-token': TOKEN } });
-const approve = (id) => fetch(`${S.base}/api/bot`, { method: 'POST', headers: { ...json, 'x-telegram-bot-api-secret-token': webhookSecret(TOKEN) }, body: JSON.stringify({ callback_query: { id: 'q', from: { id: 1 }, data: `ochiq:${id}`, message: { message_id: 5, photo: [] } } }) });
+/** Sinovlar parallel yuradi: pochta band bo'lsa, tugma bosilgani keyingi olishda bajariladi. */
+const approve = async (id) => {
+  S.drop({ callback_query: { id: 'q', from: { id: 1 }, data: `ochiq:${id}`, message: { message_id: 5, photo: [] } } });
+  while ((await S.store.get(`buyurtma/${id}`)).status !== 'ochiq') {
+    await S.send();
+    await new Promise((r) => setTimeout(r, 30));
+  }
+};
 const make = async (card) => {
   const r = await fetch(`${S.base}/api/buyurtma`, { method: 'POST', headers: { ...json, 'x-ip': Math.random() }, body: JSON.stringify({ theme: 'tun', to: 'Dilnoza', from: 'Aziz', heading: 'Yangi yilingiz muborak!', text: 'Baxtli boʻling.', ...card }) });
   return (await r.json()).id;
@@ -279,7 +285,8 @@ const last = {
     await chek.locator('.upload input').setInputFiles(new URL('../public/og/muz.jpg', import.meta.url).pathname);
     await chek.getByText('Toʻlov tekshirilyapti').waitFor();
     await shot(chek, '5-kutish');
-    await fetch(`${S.base}/api/bot`, { method: 'POST', headers: { ...json, 'x-telegram-bot-api-secret-token': webhookSecret(TOKEN) }, body: JSON.stringify({ business_message: { message_id: 1, business_connection_id: 'ulanish', chat: { id: 5 }, from: { id: 5, is_bot: true, username: 'CardXabarBot' }, text: `Perevod na kartu\n➕ ${amount}.00 UZS\n💵 90 000.00 UZS` } }) });
+    // Xabarni hech kim olib kelmaydi: kutib turgan sahifaning o'zi so'rab oladi
+    S.drop({ business_message: { message_id: 1, business_connection_id: 'ulanish', chat: { id: 5 }, from: { id: 5, is_bot: true, username: 'CardXabarBot' }, text: `Perevod na kartu\n➕ ${amount}.00 UZS\n💵 90 000.00 UZS` } });
     await Promise.all([p, chek].map((x) => x.getByText('Tabrik tayyor!').waitFor()));
     clean(p);
   },

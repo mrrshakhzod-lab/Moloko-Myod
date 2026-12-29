@@ -4,7 +4,8 @@ import { start } from '../scripts/local.mjs';
 import { PRICES, total } from '../public/catalog.js';
 import { pieces } from '../public/gaplar.js';
 import { parseIncome } from '../src/bank.mjs';
-import { parseCard, webhookSecret } from '../src/bot.mjs';
+import { parseCard } from '../src/bot.mjs';
+import { pull, talk } from '../src/pochta.mjs';
 
 const TOKEN = '123456:SINOV_sinov_SINOV_sinov_1234567';
 const CODE = 'QOR-2027-TUN';
@@ -21,7 +22,7 @@ const req = async (path, options = {}) => {
 const post = (path, body, headers) => req(path, { method: 'POST', body: body instanceof Uint8Array ? body : JSON.stringify(body), headers });
 const CARD = { theme: 'tun', to: 'Dilnoza', from: 'Aziz', heading: 'Yangi yilingiz muborak!', text: 'Baxtli boʻling. Sogʻ boʻling!' };
 const order = (more) => post('/api/buyurtma', { ...CARD, ...more });
-const tg = (update, secret = webhookSecret(TOKEN)) => post('/api/bot', update, { 'x-telegram-bot-api-secret-token': secret });
+const tg = (update) => S.send(update);
 const write = (from, text) => tg({ message: { from: { id: from }, chat: { id: from, type: 'private' }, text } });
 const press = (from, data, photo = true) => tg({ callback_query: { id: 'q', from: { id: from }, data, message: { message_id: 7, ...(photo ? { photo: [] } : {}) } } });
 const last = (method = 'sendMessage') => S.calls.filter((c) => c.method === method).at(-1)?.body;
@@ -59,16 +60,14 @@ test('sozlanmaguncha buyurtma ham, sozlash ham yopiq', async () => {
   assert.equal((await req('/api/narxlar')).data.open, false);
   assert.equal((await order()).status, 503);
   assert.equal((await post('/api/setup', {}, { 'x-setup-secret': 'xato' })).status, 401);
-  assert.equal((await post('/api/bot', {})).status, 401);
+  assert.deepEqual(await S.send(), { count: 0, owner: false }, 'tokensiz Telegramga murojaat yoʻq');
   const bad = await post('/api/setup', {}, { 'x-setup-secret': process.env.SETUP_SECRET, 'x-bot-token': '123456:YAROQSIZ_yaroqsiz_yaroqsiz' });
   assert.equal(bad.status, 400);
   const ok = await post('/api/setup', {}, { 'x-setup-secret': process.env.SETUP_SECRET, 'x-bot-token': TOKEN, 'x-admin-code': CODE });
-  assert.deepEqual(ok.data, { bot: 'sinov_bot', admins: 0, karta: false, kod: true, rasm: 'qoʻyildi', avto: false, tekshiruv: 'chek' });
-  assert.ok(last('setWebhook').allowed_updates.includes('business_message'));
+  assert.deepEqual(ok.data, { bot: 'sinov_bot', admins: 0, karta: false, kod: true, rasm: 'qoʻyildi', avto: false, tekshiruv: 'chek', navbatda: 0 });
+  assert.ok(last('deleteWebhook'), 'webhook turgan boʻlsa Telegram xabar bermaydi');
   assert.ok(last('setMyProfilePhoto').rasm.size > 5000);
-  assert.equal(last('setWebhook').url, `${S.base}/api/bot`);
   assert.ok(!JSON.stringify(await S.store.get('bot') ?? {}).includes(TOKEN), 'token ochiq saqlanmaydi');
-  assert.equal((await tg({ message: {} }, 'xato')).status, 401);
 });
 
 test('egasi: kod bilan kiradi, kartani kiritadi, har qadamda yoʻl koʻrsatiladi', async () => {
@@ -288,4 +287,29 @@ test('avto: bank xabari kelsa tabrik oʻzi ochiladi', async () => {
   await link(1, false);
   assert.match(last().text, /uzildi/);
   assert.equal((await order()).data.how, 'qolda');
+});
+
+test('pochta: har xabar bir marta bajariladi, egasi yozsa suhbat davom etadi', async () => {
+  const msg = (from, text) => ({ message: { from: { id: from }, chat: { id: from, type: 'private' }, text } });
+  const count = () => S.calls.filter((c) => c.method === 'sendMessage').length;
+  let n = count();
+  S.drop(msg(1, '/start'), msg(1, '/start'), msg(1, '/start'), msg(1, '🔗 Havola'), msg(1, '/start'));
+  const both = await Promise.all([pull(S.store, S.base), pull(S.store, S.base)]);
+  assert.deepEqual(both, [{ count: 5, owner: true }, null], 'ikkinchisi kutmay qaytadi');
+  assert.equal(count() - n, 3, 'ketma-ket /start ga bitta javob');
+  assert.ok(S.asked.at(-1).allowed_updates.includes('business_message'));
+  assert.equal((await S.send()).count, 0, 'bajarilgani qayta kelmaydi');
+
+  assert.deepEqual(await S.send(msg(66, 'salom')), { count: 1, owner: false }, 'begona suhbatni ushlab turolmaydi');
+  n = count();
+  assert.equal((await S.send({ message: { from: { id: 1 } } }, msg(1, '🔗 Havola'))).count, 2);
+  assert.equal(count() - n, 1, 'buzuq xabar keyingisini toʻsmaydi');
+
+  n = count();
+  const chat = talk(S.store, S.base, { quiet: 300, wait: 0 });
+  await talk(S.store, S.base, { quiet: 300, wait: 0 });
+  S.drop(msg(1, '🔗 Havola'));
+  await chat;
+  assert.equal(count() - n, 1);
+  assert.equal((await S.store.get('suhbat')).until, 0);
 });

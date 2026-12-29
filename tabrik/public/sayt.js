@@ -374,7 +374,7 @@ function copyRow(shown, value, kind = '') {
   return el('button', { type: 'button', className: `copy ${kind}`, onclick: () => copy(value, label) }, el('b', { textContent: shown }), label);
 }
 
-let poll, drawn;
+let poll, drawn, since;
 function drawPay(o) {
   const top = el('div', { className: 'top' }, el('button', { type: 'button', className: 'icon', aria: { label: 'Bosh sahifa' }, onclick: () => (location.hash = ''), innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>' }), `${o.to} uchun tabrik`);
   if (o.status === 'ochiq') {
@@ -422,9 +422,10 @@ function drawOrder(o) {
   // Holat o'zgarmasa qayta chizilmaydi: mijoz chek tanlayotgan bo'lsa, tugma qo'lidan ketmasin
   const face = `${o.id} ${o.status} ${o.how}`;
   if (drawn !== face) drawPay(o);
+  if (drawn !== face) since = Date.now();
   drawn = face;
   clearTimeout(poll);
-  if (o.status !== 'ochiq') poll = setTimeout(() => refresh(o.id), document.hidden ? 30_000 : 5000);
+  if (o.status !== 'ochiq') poll = setTimeout(() => refresh(o.id), document.hidden || Date.now() - since > 600_000 ? 30_000 : 5000);
 }
 async function refresh(id, first) {
   try {

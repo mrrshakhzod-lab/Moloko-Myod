@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { handle } from '../src/app.mjs';
+import { pull } from '../src/pochta.mjs';
 import { memoryStore } from '../src/store.mjs';
 
 const PUBLIC = new URL('../public/', import.meta.url).pathname;
@@ -16,7 +17,8 @@ const read = async (req) => {
 };
 
 export async function start(port = 3100) {
-  const calls = [];
+  const calls = [], asked = [];
+  let inbox = [], updateId = 100;
   const mock = createServer(async (req, res) => {
     const body = await read(req);
     const method = req.url.split('/').pop();
@@ -24,8 +26,13 @@ export async function start(port = 3100) {
     const data = type.includes('json') ? JSON.parse(body.toString() || '{}') : Object.fromEntries([...(await new Response(body, { headers: { 'content-type': type } }).formData())].map(([k, v]) => [k, typeof v === 'string' ? v : { size: v.size }]));
     res.setHeader('content-type', 'application/json');
     if (req.url.includes('YAROQSIZ')) return res.end('{"ok":false,"description":"Unauthorized"}');
+    if (method === 'getUpdates') {
+      asked.push(data);
+      inbox = inbox.filter((u) => u.update_id >= (data.offset ?? 0));
+      return res.end(JSON.stringify({ ok: true, result: inbox }));
+    }
     calls.push({ method, body: data });
-    res.end(JSON.stringify({ ok: true, result: method === 'getMe' ? { id: 123456, username: 'sinov_bot', can_connect_to_business: mock.business ?? false } : method === 'getBusinessConnection' ? { id: data.business_connection_id, user: { id: 1 }, is_enabled: true } : method === 'getUserProfilePhotos' ? { total_count: 0 } : { message_id: calls.length } }));
+    res.end(JSON.stringify({ ok: true, result: method === 'getMe' ? { id: 123456, username: 'sinov_bot', can_connect_to_business: mock.business ?? false } : method === 'getBusinessConnection' ? { id: data.business_connection_id, user: { id: 1 }, is_enabled: true } : method === 'getUserProfilePhotos' ? { total_count: 0 } : method === 'getWebhookInfo' ? { url: '', pending_update_count: inbox.length } : { message_id: calls.length } }));
   });
   await new Promise((r) => mock.listen(0, '127.0.0.1', r));
   process.env.TELEGRAM_API = `http://127.0.0.1:${mock.address().port}`;
@@ -46,7 +53,11 @@ export async function start(port = 3100) {
     res.end(data ?? 'Topilmadi');
   });
   await new Promise((r) => server.listen(port, r));
-  return { store, calls, business: (on) => (mock.business = on), base: `http://localhost:${port}`, stop: () => (server.close(), mock.close(), server.closeAllConnections()) };
+  const base = `http://localhost:${port}`;
+  /** Telegramga xabar keldi. `send` uni darrov olib ham keladi. */
+  const drop = (...u) => inbox.push(...u.map((x) => ({ update_id: ++updateId, ...x })));
+  const send = async (...u) => (drop(...u), pull(store, base));
+  return { store, calls, asked, drop, send, business: (on) => (mock.business = on), base, stop: () => (server.close(), mock.close(), server.closeAllConnections()) };
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) console.log('Ochildi:', (await start()).base);

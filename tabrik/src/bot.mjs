@@ -23,10 +23,11 @@ const GUIDE = `<b>Qarab oʻtirmaslik uchun</b>
 💳 Karta: pul tushadigan kartani almashtirish
 💰 Narxlar: narxni oʻzgartirish
 📊 Savdo: bugun va jami nechta sotilgani
-⏸ Toʻxtatish: uxlaganda yoki band boʻlganda buyurtmani yopib turish`;
+⏸ Toʻxtatish: uxlaganda yoki band boʻlganda buyurtmani yopib turish
+
+<i>Birinchi javobim 1 daqiqagacha kechikishi mumkin, keyingilari darrov keladi.</i>`;
 const groups = (n) => n.replace(/(\d{4})(?=\d)/g, '$1 ');
 
-export const webhookSecret = (token) => hmac(token, 'webhook').toString('hex');
 export const previewKey = (id) => hmac(process.env.SETUP_SECRET ?? '', `koʻrish:${id}`).toString('base64url').slice(0, 22);
 
 export async function setupBot(store, origin, newToken, code) {
@@ -46,16 +47,18 @@ export async function setupBot(store, origin, newToken, code) {
   if (!token) throw new UserError('Bot tokeni kiritilmagan');
   const me = await tg(token, 'getMe');
   const rasm = await dress(token, me.id, origin);
-  await tg(token, 'setWebhook', { url: `${origin}/api/bot`, secret_token: webhookSecret(token), allowed_updates: ['message', 'callback_query', 'business_connection', 'business_message'] });
+  // Xabarlarni pochta.mjs olib keladi, webhook turgan bo'lsa Telegram ularni bermaydi
+  await tg(token, 'deleteWebhook');
+  const { pending_update_count: navbatda } = await tg(token, 'getWebhookInfo');
   const c = await getConfig(store);
-  return { bot: me.username, admins: c.admins.length, karta: Boolean(c.card), kod: Boolean(c.code), rasm, avto: Boolean(me.can_connect_to_business), tekshiruv: await payMode(store) };
+  return { bot: me.username, admins: c.admins.length, karta: Boolean(c.card), kod: Boolean(c.code), rasm, avto: Boolean(me.can_connect_to_business), tekshiruv: await payMode(store), navbatda };
 }
 
 /** Bot nomi, tavsifi va rasmi. Egasi rasm qo'ygan bo'lsa tegilmaydi; bittasi xato bersa ham bot ishlayveradi. */
 async function dress(token, botId, origin) {
   const texts = await Promise.allSettled([
     tg(token, 'setMyName', { name: 'Tabriknoma' }),
-    tg(token, 'setMyDescription', { description: 'Tabriknoma egasi uchun bot: cheklar, savdo, karta va narxlar.\n\nBoshlash uchun pastdagi tugmani bosing va kirish kodingizni yozing.' }),
+    tg(token, 'setMyDescription', { description: 'Tabriknoma egasi uchun bot: cheklar, savdo, karta va narxlar.\n\nBoshlash uchun pastdagi tugmani bosing va kirish kodingizni yozing. Birinchi javob 1 daqiqagacha kechikishi mumkin.' }),
     tg(token, 'setMyShortDescription', { short_description: 'Tabriknoma egasi uchun boshqaruv boti' }),
     tg(token, 'setMyCommands', { commands: [{ command: 'start', description: 'Boshlash va qoʻllanma' }] }),
   ]);
@@ -201,8 +204,19 @@ async function autoText(store, token, c) {
   if (auto?.seen) step = `✅ <b>Avto ishlayapti.</b> Bank xabarlarini oʻzim oʻqiyapman.`;
   else if (auto) step = connectedText(c.card);
   else if (!me.can_connect_to_business) step = `⚡ <b>Avto: 1-qadam (3 tadan)</b>\n\n1. @BotFather ni oching.\n2. <code>/mybots</code> deb yozing va @${me.username} ni bosing.\n3. <b>Bot Settings</b>, keyin <b>Business Mode</b> ni bosing.\n4. <b>Turn on</b> ni bosing.\n\nShu yerga qaytib, ⚡ <b>Avto</b> ni yana bosing: 2-qadamni koʻrsataman.`;
-  else step = `⚡ <b>Avto: 2-qadam (3 tadan)</b>\n\n<b>A.</b> Karta xabarlari Telegramga kelsin: ${banks} ni ochib, telefon raqamingiz bilan roʻyxatdan oʻting. Kelayotgan boʻlsa, oʻtkazib yuboring.\n\n<b>B.</b> Meni ulang:\n1. Telegramni yangilang, <b>Sozlamalar</b> ga kiring.\n2. <b>Chat Automation</b> ni bosing (ruschada «Автоматизация чатов»). Koʻrinmasa: Telegram Business → Chatbots.\n3. Bot nomini yozing: <code>@${me.username}</code>\n4. <b>Faqat tanlangan chatlar</b> ni belgilang va ${banks} ni qoʻshing. Boshqa chatlarni qoʻshmang.\n5. Saqlang. Men darrov «Ulandi» deb yozaman.`;
+  else step = `⚡ <b>Avto: 2-qadam (3 tadan)</b>\n\n<b>A.</b> Karta xabarlari Telegramga kelsin: ${banks} ni ochib, telefon raqamingiz bilan roʻyxatdan oʻting. Kelayotgan boʻlsa, oʻtkazib yuboring.\n\n<b>B.</b> Meni ulang:\n1. Telegramni yangilang, <b>Sozlamalar</b> ga kiring.\n2. <b>Chat Automation</b> ni bosing (ruschada «Автоматизация чатов»). Koʻrinmasa: Telegram Business → Chatbots.\n3. Bot nomini yozing: <code>@${me.username}</code>\n4. <b>Faqat tanlangan chatlar</b> ni belgilang va ${banks} ni qoʻshing. Boshqa chatlarni qoʻshmang.\n5. Saqlang. Men 1 daqiqada «Ulandi» deb yozaman.`;
   return [`${step}\n\n${now}`, buttons];
+}
+
+/** 📊 Savdo: jami va puli hali ko'rilmagan tabriklar. */
+async function salesText(store) {
+  const [s, wait] = await Promise.all([sales(store), unpaid(store)]);
+  const shown = wait.slice(0, 20);
+  const list = wait.length
+    ? `\n\n<b>Puli hali koʻrilmagan: ${wait.length} ta</b>\n${shown.map((o) => `• ${money(o.amount)} (${esc(o.to)})`).join('\n')}\n\nBank ilovangizda shu summalarni qidiring. Yoʻgʻini pastdan bosing, tabrigi yopiladi.`
+    : '';
+  const rows = [...shown.map((o) => [{ text: `❌ ${money(o.amount)} tushmagan`, callback_data: `yop:${o.id}` }]), [{ text: '✅ Qolgan hammasi tushgan', callback_data: `hammasi:${Date.now()}` }]];
+  return [`Bugun: <b>${s.today.count} ta</b>, ${money(s.today.total)}\nJami: <b>${s.all.count} ta</b>, ${money(s.all.total)}${list}`, { reply_markup: { inline_keyboard: wait.length ? rows : [] } }];
 }
 
 export async function handleUpdate(store, origin, u) {
@@ -220,14 +234,17 @@ export async function handleUpdate(store, origin, u) {
     if (!admin) return tg(token, 'answerCallbackQuery', { callback_query_id: q.id });
     const [action, arg] = (q.data ?? '').split(':');
     let answer = '';
+    const redraw = ([text, extra]) => tg(token, 'editMessageText', { chat_id: from.id, message_id: q.message.message_id, text, ...html, ...extra }).catch((e) => console.error('tahrir:', String(e)));
     if (action === 'yop') {
       const o = await settle(store, (await getOrder(store, arg)).id, 'rad');
       answer = `${money(o.amount)}: tabrik yopildi`;
+      await redraw(await salesText(store));
     } else if (action === 'hammasi') {
       // Ro'yxat chiqqandan keyin tushgan buyurtmalar tasdiqlanib ketmasin: egasi ularni hali ko'rmagan
       const wait = (await unpaid(store)).filter((o) => o.at <= Number(arg));
       for (const o of wait) await settle(store, o.id, 'ochiq');
       answer = `${wait.length} ta tasdiqlandi`;
+      await redraw(await salesText(store));
     } else if (action === 'ochiq' || action === 'rad') {
       const o = await settle(store, (await getOrder(store, arg)).id, action);
       answer = action === 'ochiq' ? 'Tabrik ochildi' : 'Mijozga toʻlov topilmadi deyiladi';
@@ -238,14 +255,14 @@ export async function handleUpdate(store, origin, u) {
       ).catch((e) => console.error('tahrir:', String(e)));
     } else if (action === 'ishonch') {
       await store.set('config', { ...c, trust: arg === '1' });
-      const [text, extra] = await autoText(store, token, c);
-      await tg(token, 'editMessageText', { chat_id: from.id, message_id: q.message.message_id, text, ...html, ...extra }).catch((e) => console.error('tahrir:', String(e)));
+      await redraw(await autoText(store, token, c));
       answer = arg === '1' ? 'Chek kelishi bilan tabrik ochiladi' : 'Tabrik faqat pul koʻrilgach ochiladi';
     } else if (action === 'narx' && arg in PRICES) {
       await store.set(`holat/${from.id}`, { wait: 'narx', id: arg });
       await say(`<b>${NAMES[arg]}</b> hozir ${money(c.prices[arg])}.\n\nYangi narxni soʻmda yozing, masalan: <code>${c.prices[arg] + 5000}</code>`);
     }
-    return tg(token, 'answerCallbackQuery', { callback_query_id: q.id, text: answer });
+    // Tugma ancha oldin bosilgan bo'lsa Telegram bu javobni olmaydi, natija xabarning o'zida ham ko'rinadi
+    return tg(token, 'answerCallbackQuery', { callback_query_id: q.id, text: answer }).catch((e) => console.error('tugma:', String(e)));
   }
 
   const text = (u.message.text ?? '').trim();
@@ -284,14 +301,7 @@ export async function handleUpdate(store, origin, u) {
   }
   if (text === '📊 Savdo') {
     await done();
-    const [s, wait] = await Promise.all([sales(store), unpaid(store)]);
-    const list = wait.length
-      ? `\n\n<b>Puli hali koʻrilmagan: ${wait.length} ta</b>\n${wait.slice(0, 20).map((o) => `• ${money(o.amount)} (${esc(o.to)})`).join('\n')}\n\nBank ilovangizda shu summalarni qidiring. Yoʻgʻini pastdan bosing, tabrigi yopiladi.`
-      : '';
-    return say(`Bugun: <b>${s.today.count} ta</b>, ${money(s.today.total)}\nJami: <b>${s.all.count} ta</b>, ${money(s.all.total)}${list}`, wait.length ? { reply_markup: { inline_keyboard: [
-      ...wait.slice(0, 20).map((o) => [{ text: `❌ ${money(o.amount)} tushmagan`, callback_data: `yop:${o.id}` }]),
-      [{ text: '✅ Qolgan hammasi tushgan', callback_data: `hammasi:${Date.now()}` }],
-    ] } } : {});
+    return say(...(await salesText(store)));
   }
   if (text === '🔗 Havola') {
     await done();
