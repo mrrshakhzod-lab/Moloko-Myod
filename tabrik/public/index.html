@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tabriknoma: havola qilib yuboriladigan tabrik</title>
+<meta name="description" content="Yaqiningiz havolani ochadi, qirov bosgan derazani artadi, shamlarni yoqadi va tilaklaringizni oʻqiydi.">
+<meta name="theme-color" content="#e6eff5">
+<meta property="og:title" content="Tabriknoma: derazani chertsa, tilagingiz chiqadi">
+<meta property="og:description" content="Yaqiningizga havola qilib yuboriladigan jonli tabrik. 5 daqiqada tayyor.">
+<meta property="og:image" content="/og/sayt.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg">
+<link rel="preload" href="/fonts/yeseva-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/sayt.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><clipPath id="ravoq" clipPathUnits="objectBoundingBox"><path d="M0 1V.3C0 .13 .3 .12 .5 0C.7 .12 1 .13 1 .3V1z"/></clipPath></svg>
+
+<p class="closed" id="closed" hidden>Hozir yangi buyurtma olinmayapti. Tabrikni yasab, koʻrib turishingiz mumkin.</p>
+
+<div id="home">
+  <header class="hero">
+    <div class="pitch">
+      <h1>Derazani chertsa, tilagingiz chiqadi</h1>
+      <p>Yaqiningizga havola yuborasiz. U qirovni barmogʻi bilan artadi, shamlarni yoqadi va har shamdan bitta tilagingizni oʻqiydi.</p>
+      <a class="cta" href="#yasash">Tabrik yasash</a>
+      <p class="from" id="from-price"></p>
+    </div>
+    <div class="frame"><iframe id="demo" title="Namuna tabrik" src="/karta.html" allow="autoplay"></iframe></div>
+  </header>
+  <section class="mine" id="mine" hidden><h2>Mening tabriklarim</h2><ul id="mine-list"></ul></section>
+  <section class="how">
+    <h2>Qanday boʻladi?</h2>
+    <ol>
+      <li><b>Yozasiz.</b> Kimga, nima deysiz, qaysi bezak. 5 daqiqa ketadi.</li>
+      <li><b>Avval koʻrasiz.</b> Tabrik qanday ochilishini toʻlashdan oldin oʻzingiz sinaysiz.</li>
+      <li><b>Toʻlaysiz.</b> Kartaga oʻtkazib, chekni shu yerga yuborasiz.</li>
+      <li><b>Havolani joʻnatasiz.</b> Telegram, Instagram yoki SMS orqali.</li>
+    </ol>
+  </section>
+  <section class="prices"><h2>Narxlar</h2><ul id="price-list"></ul></section>
+  <footer><a class="cta" href="#yasash">Tabrik yasash</a></footer>
+</div>
+
+<form id="make" hidden novalidate>
+  <div class="top">
+    <button type="button" class="icon" id="back" aria-label="Orqaga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="bar"><i id="bar"></i></div>
+    <span id="count"></span>
+  </div>
+
+  <section data-step>
+    <h2 tabindex="-1">Kimga yuborasiz?</h2>
+    <p class="tip">Ismi derazada katta qilib yoziladi.</p>
+    <label>Kimga<input name="to" maxlength="40" autocomplete="off" placeholder="Dilnoza opa"></label>
+    <label>Kimdan<input name="from" maxlength="40" autocomplete="off" placeholder="Aziz"></label>
+  </section>
+
+  <section data-step hidden>
+    <h2 tabindex="-1">Nima demoqchisiz?</h2>
+    <p class="tip">Har bir gap bitta shamga aylanadi. Oʻzingiz yozing yoki tayyorini tanlab, oʻzgartiring.</p>
+    <div class="chips" id="templates" role="group" aria-label="Tayyor tilaklar"></div>
+    <label>Tilagingiz<textarea name="text" rows="7" maxlength="700"></textarea></label>
+    <p class="candle-count" id="candle-count" aria-live="polite"></p>
+    <label>Oxirida katta yozuv<input name="heading" maxlength="60" list="headings" autocomplete="off"></label>
+    <div class="chips" id="heading-chips" role="group" aria-label="Tayyor yozuvlar"></div>
+  </section>
+
+  <section data-step hidden>
+    <h2 tabindex="-1">Qaysi bezak yoqdi?</h2>
+    <p class="tip">Bosing va «Koʻrish» bilan ochib koʻring. Hammasi bir narxda.</p>
+    <div class="themes" id="themes" role="radiogroup" aria-label="Bezak"></div>
+  </section>
+
+  <section data-step hidden>
+    <h2 tabindex="-1">Rasm qoʻshasizmi?</h2>
+    <p class="tip" id="photo-tip"></p>
+    <div class="photos" id="photos"></div>
+    <p class="note" id="photo-note" aria-live="polite"></p>
+  </section>
+
+  <section data-step hidden>
+    <h2 tabindex="-1">Yana nima qoʻshamiz?</h2>
+    <p class="tip" id="extras-tip"></p>
+    <div id="extras"></div>
+  </section>
+
+  <section data-step hidden>
+    <h2 tabindex="-1">Koʻrib, tekshirib oling</h2>
+    <p class="tip">Toʻlagandan keyin matnni oʻzgartirib boʻlmaydi. Ismlar toʻgʻrimi?</p>
+    <button type="button" class="see" id="see-big">Tabrikni ochib koʻrish</button>
+    <ul class="bill" id="bill"></ul>
+  </section>
+
+  <div class="bottom">
+    <p class="error" id="error" role="alert"></p>
+    <div class="sum"><span>Jami</span><b id="total"></b></div>
+    <button type="button" class="quiet" id="see">Koʻrish</button>
+    <button type="submit" class="go" id="next">Davom</button>
+  </div>
+</form>
+
+<div id="pay" hidden></div>
+
+<dialog id="viewer" aria-label="Tabrikni koʻrish"><button type="button" class="close" id="viewer-close">Yopish</button><div id="viewer-box"></div></dialog>
+<script type="module" src="/sayt.js"></script>
+</body>
+</html>

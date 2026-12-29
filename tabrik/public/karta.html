@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'">
+<title>{{sarlavha}}</title>
+<meta name="description" content="{{tavsif}}">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1633">
+<meta property="og:title" content="{{sarlavha}}">
+<meta property="og:description" content="{{tavsif}}">
+<meta property="og:image" content="{{rasm}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg">
+<link rel="preload" href="/fonts/yeseva-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/karta.css">
+</head>
+<body>
+<div class="scene" id="scene"></div>
+<div class="warm"></div>
+<canvas class="fx" id="fx"></canvas>
+<main id="story" inert>
+  <section class="wish">
+    <p class="for" id="for"></p>
+    <div class="lines" id="lines" aria-live="polite"></div>
+    <div class="sill">
+      <p class="hint" id="candle-hint"></p>
+      <div class="candles" id="candles"></div>
+    </div>
+  </section>
+  <div id="after" hidden>
+    <section class="finale"><h1 id="heading"></h1><p class="sign" id="sign"></p></section>
+    <section class="photos" id="photos" hidden></section>
+    <section class="voice" id="voice" hidden></section>
+    <section class="gift" id="gift" hidden></section>
+    <section class="again"><p>Siz ham yaqiningizni xursand qiling</p><a href="/" target="_top">Tabrik yasash</a></section>
+  </div>
+</main>
+<div class="window" id="window">
+  <canvas id="frost"></canvas>
+  <div class="glass" id="glass"></div>
+  <button type="button" class="skip" id="skip" hidden>Artmasdan ochish</button>
+</div>
+<button type="button" class="mute" id="mute" hidden aria-pressed="false">Musiqa</button>
+<script type="module" src="/karta.js"></script>
+</body>
+</html>

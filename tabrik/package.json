@@ -1,0 +1,13 @@
+{
+  "name": "tabriknoma",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "local": "node scripts/local.mjs",
+    "test": "node --test tests/api.test.mjs",
+    "ui": "node tests/ui.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
+  }
+}

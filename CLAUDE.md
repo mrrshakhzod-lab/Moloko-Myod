@@ -48,6 +48,17 @@ Vercel'ning bepul tarifi savdoga ruxsat bermaydi, Netlify'niki beradi (oyiga 300
 - Bepul tarifda server faqat Ogayoda, shuning uchun Neon bazasi ham `us-east-2` da bo'lishi kerak.
 - O'zgaruvchilar: `DATABASE_URL`, `SETUP_SECRET`. Keyin bot tokeni va `/api/setup` yangi manzilda chaqiriladi, shunda bot o'sha yerga ulanadi. Undan oldin eski manzil ishlab turadi.
 
+## Tabriknoma (`tabrik/`)
+
+Kafelardan mustaqil kichik sayt: odam yaqiniga havola qilib yuboriladigan jonli tabrik yasaydi va pul toʻlaydi. Egasi oʻzi tarqatadi. Gʻoyasi: qirov bosgan derazani chertish, barmoq bilan artish, shamlarni yoqish (har gap bitta sham), oxirida salyut, rasm, ovoz, sovgʻa qutisi. ASMR tovushlari `public/asmr.js` da kod bilan yasaladi, begona musiqa ishlatilmaydi.
+
+- Yigʻishsiz oddiy HTML/JS (`public/`) va bitta Netlify funksiyasi (`src/`), ombor Netlify Blobs, baza kerak emas.
+- Mijoz faqat **saytdan** foydalanadi, bot faqat egasiga (chek, tasdiq, karta, narxlar, savdo). Telegram qoidasi boʻyicha botda raqamli narsani karta orqali sotib boʻlmaydi (faqat Stars), shuning uchun botga xarid yoki sayt havolasini mijozlar uchun qoʻshmang.
+- Toʻlov: har buyurtmaga alohida summa (narx + 1..99 soʻm). Egasi bank ilovasida aynan shu summani koʻrib, botda «Pul tushdi, ochilsin»ni bosadi. Tasdiqlanmaguncha server tabrik matnini hech kimga bermaydi.
+- Narxlar `public/catalog.js` da, egasi botda oʻzgartirsa omborga yoziladi va oʻshanisi ishlaydi.
+- Sinov: `cd tabrik && npm install`, keyin `npm test` (server), `npm run ui` (brauzer, rasmlar `.local/tabrik`), `npm run local` (http://localhost:3100). Bezak oʻzgarsa `node scripts/og.mjs`.
+- Joylash: `tabrik/scripts/deploy.sh <sayt-id> --prod` (15 kredit). Oʻzgaruvchi: `SETUP_SECRET`. Bot tokeni `request_credential` (host sayt manzili, header `X-Bot-Token`), keyin `POST /api/setup`, `x-setup-secret` va birinchi marta yoki kod unutilganda `x-admin-code` bilan.
+
 ## Rollar va kirish kodlari
 
 - Bot sotiladi, shuning uchun hech kim o'z-o'zidan admin bo'lmaydi: har rolga **alohida kod** (`lib/server/roles.ts`).

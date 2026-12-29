@@ -1,0 +1,237 @@
+// Brauzer sinovi: mijoz telefonda tabrik yasaydi, to'laydi, egasi tasdiqlaydi, qabul qiluvchi ochadi.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { start } from '../scripts/local.mjs';
+import { webhookSecret } from '../src/bot.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const SHOTS = new URL('../../.local/tabrik/', import.meta.url).pathname;
+mkdirSync(SHOTS, { recursive: true });
+const TOKEN = '123456:SINOV_sinov_SINOV_sinov_1234567';
+const S = await start(3193);
+const json = { 'content-type': 'application/json' };
+await S.store.set('config', { card: { number: '8600123456789012', owner: 'ALIYEV VALI' }, admins: [1] });
+await fetch(`${S.base}/api/setup`, { method: 'POST', headers: { 'x-setup-secret': process.env.SETUP_SECRET, 'x-bot-token': TOKEN } });
+const approve = (id) => fetch(`${S.base}/api/bot`, { method: 'POST', headers: { ...json, 'x-telegram-bot-api-secret-token': webhookSecret(TOKEN) }, body: JSON.stringify({ callback_query: { id: 'q', from: { id: 1 }, data: `ochiq:${id}`, message: { message_id: 5, photo: [] } } }) });
+const make = async (card) => {
+  const r = await fetch(`${S.base}/api/buyurtma`, { method: 'POST', headers: { ...json, 'x-ip': Math.random() }, body: JSON.stringify({ theme: 'tun', to: 'Dilnoza', from: 'Aziz', heading: 'Yangi yilingiz muborak!', text: 'Baxtli boʻling.', ...card }) });
+  return (await r.json()).id;
+};
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+
+async function phone(size = { width: 390, height: 844 }, more = {}) {
+  const c = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true, permissions: ['clipboard-read', 'clipboard-write', 'microphone'], ...more });
+  const p = await c.newPage();
+  p.setDefaultTimeout(8000);
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(String(e)));
+  p.on('console', (m) => m.type() === 'error' && p.errors.push(m.text()));
+  return p;
+}
+const shot = (p, name) => p.screenshot({ path: `${SHOTS}ui-${name}.png` });
+/** Hech narsa ekranning o'ng chetidan chiqmasin (bezaklar hisobmas). */
+const fits = async (p, what) => {
+  const out = await p.evaluate((width) => [...document.querySelectorAll('body *')].filter((e) => !e.closest('svg, .scene, .candle, .window, .frame') && e.getBoundingClientRect().right > width + 0.6).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right - width)}px`), p.viewportSize().width);
+  assert.deepEqual(out.slice(0, 5), [], `${what}: yonga chiqib ketgan`);
+};
+const clean = (p) => assert.deepEqual(p.errors, []);
+
+async function wipe(p) {
+  const { width, height } = p.viewportSize();
+  await p.getByText('barmogʻingiz bilan arting').waitFor();
+  await p.mouse.move(30, 60);
+  await p.mouse.down();
+  for (let y = 60, i = 0; y < height; y += 40, i++) await p.mouse.move(i % 2 ? 24 : width - 24, y, { steps: 10 });
+  await p.mouse.up();
+  await p.locator('#window').waitFor({ state: 'hidden' });
+}
+async function light(p) {
+  const n = await p.locator('.candle').count();
+  for (let i = 0; i < n; i++) await p.locator('.candle').nth(i).click();
+  assert.equal(await p.locator('.lines p').count(), n);
+  return n;
+}
+
+const cases = {
+  async 'mijoz yasaydi, toʻlaydi, tabrik ochiladi'() {
+    const p = await phone();
+    await p.goto(S.base);
+    await p.frameLocator('#demo').getByRole('button', { name: 'Derazani cherting' }).waitFor();
+    await p.locator('.hero .cta').click();
+    await p.locator('#next').click();
+    assert.match(await p.locator('#error').textContent(), /Kimga/);
+    await p.getByLabel('Kimga').fill('Dilnoza opa');
+    await p.getByLabel('Kimdan').fill('Aziz');
+    await p.locator('#next').click();
+    await p.getByRole('button', { name: 'Onamga' }).click();
+    await p.getByText('4 ta sham chiqadi').waitFor();
+    await p.locator('#next').click();
+    await p.getByText('Suzani').click();
+    await p.locator('#next').click();
+    const files = ['tun', 'muz'].map((t) => new URL(`../public/og/${t}.jpg`, import.meta.url).pathname);
+    await p.locator('#photos input').setInputFiles(files);
+    await p.getByText('Rasmlar albomi qoʻshildi').waitFor();
+    assert.match(await p.locator('#total').textContent(), /30\s000/);
+    await shot(p, '1-rasm');
+    await p.locator('#next').click();
+    const extra = (name) => p.locator('.extra', { hasText: name });
+    await extra('Ovozli').locator('.switch').click();
+    await p.locator('#next').click();
+    assert.match(await p.locator('#error').textContent(), /Ovozingizni yozing/);
+    await p.getByRole('button', { name: 'Yozishni boshlash' }).click();
+    await p.getByText('Toʻxtatish, 2 soniya').click();
+    await p.locator('.rec audio').waitFor();
+    await extra('Sovgʻa').locator('.switch').click();
+    await p.getByLabel('Quti ichida').fill('Kechki ovqat mendan');
+    assert.match(await p.locator('#total').textContent(), /45\s000/);
+    await p.locator('#next').click();
+    await shot(p, '2-hisob');
+    await p.locator('#see-big').click();
+    const f = p.frameLocator('#viewer-box iframe');
+    await f.getByRole('heading', { name: 'Dilnoza opa' }).waitFor();
+    await shot(p, '3-korish');
+    await p.locator('#viewer-close').click();
+    await p.locator('#next').click();
+    await p.getByText('3 qadam qoldi').waitFor();
+    await fits(p, 'toʻlov');
+    await p.screenshot({ path: `${SHOTS}ui-4-tolov.png`, fullPage: true });
+    await p.setViewportSize({ width: 340, height: 700 });
+    await fits(p, 'toʻlov, kichik telefon');
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.locator('.copy').first().click();
+    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), '8600123456789012');
+    await p.reload();
+    await p.getByText('3 qadam qoldi').waitFor();
+    await p.locator('.upload input').setInputFiles(files[0]);
+    await p.getByText('Toʻlov tekshirilyapti').waitFor();
+    await shot(p, '5-kutish');
+    const id = p.url().split('/').pop();
+    assert.ok(S.calls.some((c) => c.method === 'sendPhoto' && c.body.caption.includes('Dilnoza opa')));
+    await approve(id);
+    await p.getByText('Tabrik tayyor!').waitFor();
+    await shot(p, '6-tayyor');
+    await p.goto(S.base);
+    await p.locator('#mine').getByText('Dilnoza opa').waitFor();
+
+    const q = await phone();
+    await q.goto(`${S.base}/t/${id}`);
+    assert.equal(await q.title(), 'Dilnoza opa, sizga tabrik bor');
+    await q.getByRole('button', { name: 'Derazani cherting' }).click();
+    await wipe(q);
+    assert.equal(await light(q), 4);
+    await q.locator('#after').waitFor();
+    const pic = q.locator('.photos figure').first();
+    await pic.scrollIntoViewIfNeeded();
+    await q.waitForFunction(() => document.querySelector('.photos .clear img')?.naturalWidth > 0);
+    await q.waitForTimeout(2900);
+    await shot(q, '7-rasmlar');
+    await q.locator('.player').scrollIntoViewIfNeeded();
+    await q.locator('.player').click();
+    await q.waitForFunction(() => document.querySelectorAll('.bars .on').length > 2);
+    await shot(q, '8-ovoz');
+    const box = q.locator('.box');
+    await box.scrollIntoViewIfNeeded();
+    const b = await box.boundingBox();
+    await q.mouse.move(b.x + 60, b.y + 60);
+    await q.mouse.down();
+    await q.mouse.move(b.x + 215, b.y + 60, { steps: 12 });
+    await q.mouse.up();
+    await q.getByText('Kechki ovqat mendan').waitFor();
+    await fits(q, 'tabrik');
+    clean(p);
+    clean(q);
+  },
+
+  async 'savolli qulf'() {
+    const id = await make({ question: 'Qayerda koʻrishganmiz?', answer: 'Buxoro', music: 'archa' });
+    await approve(id);
+    const p = await phone();
+    await p.goto(`${S.base}/t/${id}`);
+    await p.getByRole('button', { name: 'Derazani cherting' }).click();
+    await p.getByLabel('Javobingiz').fill('Samarqand');
+    await p.getByRole('button', { name: 'Javob berish' }).click();
+    await p.getByText('Toʻgʻri kelmadi').waitFor();
+    await shot(p, '9-savol');
+    await p.getByLabel('Javobingiz').fill('buxoro');
+    await p.getByRole('button', { name: 'Javob berish' }).click();
+    await wipe(p);
+    await p.locator('#mute').click();
+    assert.equal(await p.locator('#mute').getAttribute('aria-pressed'), 'true');
+    clean(p);
+  },
+
+  async 'vaqtli tabrik oʻzi ochiladi'() {
+    const id = await make({ opensAt: new Date(Date.now() + 5000).toISOString() });
+    await approve(id);
+    const p = await phone();
+    await p.goto(`${S.base}/t/${id}`);
+    await p.getByText('soniya').waitFor();
+    await shot(p, '10-sanoq');
+    await p.getByRole('button', { name: 'Derazani cherting' }).waitFor();
+    clean(p);
+  },
+
+  async 'eng uzun matn kichik telefonda ham sigʻadi'() {
+    const gap = 'Yangi yilda dasturxoningizdan baraka, uyingizdan kulgi, yuragingizdan orzu arimasin va har bir kuningiz quvonchli xabar bilan boshlansin.';
+    const id = await make({ to: 'Muhammadabdulloxon va Dilnozaxon opa', from: 'Shohruxmirzo Abdurahmonovlar oilasi', heading: 'Tugʻilgan kuningiz va yangi yilingiz bilan!', text: `${gap} ${gap} ${gap} ${gap} ${gap}`.slice(0, 699), theme: 'archa' });
+    await approve(id);
+    const p = await phone({ width: 320, height: 568 });
+    await p.goto(`${S.base}/t/${id}`);
+    await p.waitForTimeout(500);
+    await shot(p, '11-uzun');
+    await p.getByRole('button', { name: 'Derazani cherting' }).click();
+    await wipe(p);
+    await light(p);
+    await p.waitForTimeout(1500);
+    await shot(p, '12-uzun');
+    await p.locator('#after').waitFor();
+    await p.waitForTimeout(1500);
+    await shot(p, '13-uzun');
+    await fits(p, 'uzun matn');
+    await p.goto(`${S.base}/#yasash`);
+    await fits(p, 'yasash');
+    clean(p);
+  },
+
+  async 'toʻlanmagan va notoʻgʻri havola'() {
+    const p = await phone();
+    await p.goto(`${S.base}/t/${await make({})}`);
+    await p.getByText('Hali ochilmagan').waitFor();
+    await p.goto(`${S.base}/t/aaaaaaaaaaaaaaaa`);
+    await p.getByText('Tabrik ochilmadi').waitFor();
+    await shot(p, '14-xato');
+  },
+
+  async 'artolmagan va harakatni oʻchirgan odam ham ocha oladi'() {
+    const id = await make({ gift: 'Sovgʻa' });
+    await approve(id);
+    const p = await phone(undefined, { reducedMotion: 'reduce' });
+    await p.goto(`${S.base}/t/${id}`);
+    await p.getByRole('button', { name: 'Derazani cherting' }).focus();
+    await p.keyboard.press('Enter');
+    await p.getByRole('button', { name: 'Artmasdan ochish' }).click();
+    await p.locator('.candle').first().focus();
+    await p.keyboard.press('Enter');
+    await p.getByRole('button', { name: 'Sovgʻani ochish' }).focus();
+    await p.keyboard.press('Enter');
+    await p.locator('.secret').waitFor();
+    clean(p);
+  },
+};
+
+const only = process.argv[2];
+let bad = 0;
+await Promise.all(Object.entries(cases).filter(([n]) => !only || n.includes(only)).map(async ([name, run]) => {
+  try {
+    await run();
+    console.log('✓', name);
+  } catch (e) {
+    bad++;
+    console.log('✗', name, '\n ', String(e.stack ?? e).split('\n').slice(0, 9).join('\n  '));
+  }
+}));
+await browser.close();
+S.stop();
+console.log(bad ? `UI: ${bad} ta xato` : 'UI: hammasi oʻtdi');
+process.exit(bad ? 1 : 0);
