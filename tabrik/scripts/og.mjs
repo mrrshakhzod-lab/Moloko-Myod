@@ -32,6 +32,12 @@ await Promise.all([
   ...THEMES.map((t) => shot(t.id, t.id, 'Sizga tabrik bor', 'Derazani cherting, qirovni arting')),
   shot('sayt', 'tun', 'Derazani chertsa, tilagingiz chiqadi', 'Havola qilib yuboriladigan tabrik'),
 ]);
+const p = await b.newPage({ viewport: { width: 640, height: 640 } });
+await p.goto(`${S.base}/api/narxlar`);
+await p.setContent(`<base href="${S.base}"><style>body { margin: 0; background: #a9c3dd; } canvas { position: absolute; inset: 0; } img { position: absolute; left: 130px; top: 116px; width: 380px; }</style><canvas width="640" height="640"></canvas><img src="/icon.svg">`);
+await p.evaluate(async () => (await import('/art.js')).drawFrost(document.querySelector('canvas').getContext('2d'), 640, 640, 'tun'));
+await p.waitForTimeout(300);
+await p.screenshot({ path: new URL('../public/og/bot.jpg', import.meta.url).pathname, type: 'jpeg', quality: 90 });
 await b.close();
 S.stop();
 process.exit();

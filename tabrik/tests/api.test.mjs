@@ -50,7 +50,8 @@ test('sozlanmaguncha buyurtma ham, sozlash ham yopiq', async () => {
   const bad = await post('/api/setup', {}, { 'x-setup-secret': process.env.SETUP_SECRET, 'x-bot-token': '123456:YAROQSIZ_yaroqsiz_yaroqsiz' });
   assert.equal(bad.status, 400);
   const ok = await post('/api/setup', {}, { 'x-setup-secret': process.env.SETUP_SECRET, 'x-bot-token': TOKEN, 'x-admin-code': CODE });
-  assert.deepEqual(ok.data, { bot: 'sinov_bot', admins: 0, karta: false, kod: true });
+  assert.deepEqual(ok.data, { bot: 'sinov_bot', admins: 0, karta: false, kod: true, rasm: 'qoʻyildi' });
+  assert.ok(last('setMyProfilePhoto').rasm.size > 5000);
   assert.equal(last('setWebhook').url, `${S.base}/api/bot`);
   assert.ok(!JSON.stringify(await S.store.get('bot') ?? {}).includes(TOKEN), 'token ochiq saqlanmaydi');
   assert.equal((await tg({ message: {} }, 'xato')).status, 401);

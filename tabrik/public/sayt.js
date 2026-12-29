@@ -33,7 +33,7 @@ let prices = PRICES;
 
 const SAMPLE = {
   theme: 'tun', to: 'Dilnoza', from: 'Aziz', heading: 'Yangi yilingiz muborak!', music: 'mayin', photos: [], voice: null,
-  text: 'Bu yil siz bilan oʻtgan har kun menga sovgʻa boʻldi. Yangi yilda uyingizdan kulgi arimasin. Orzularingiz birma-bir ushalsin!',
+  text: 'Bu yil siz bilan yaxshi oʻtdi. Uyingizdan kulgi arimasin. Orzularingiz ushalsin!',
   gift: 'Kechki ovqat mendan. Soat yettida tayyor turing!',
 };
 

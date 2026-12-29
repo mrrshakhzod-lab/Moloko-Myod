@@ -19,6 +19,12 @@ function svg(box, inner) {
   return s;
 }
 
+/** Faqat shu sahifani suradi: scrollIntoView namunani o'rab turgan bosh sahifani ham sakratib yuborardi. */
+function glide(e, at) {
+  const r = e.getBoundingClientRect();
+  scrollTo({ top: scrollY + r.top - at * (innerHeight - r.height), behavior: 'smooth' });
+}
+
 let fx;
 function dress(theme) {
   document.body.className = `t-${theme} shut`;
@@ -110,6 +116,7 @@ function wipe(theme) {
     hand.setAttribute('class', 'finger');
     say(el('p', { textContent: `Endi ${COAT[theme].word} barmogʻingiz bilan arting` }), hand);
     $('skip').hidden = false;
+    $('window').classList.add('wiping');
     g.globalCompositeOperation = 'destination-out';
     const dab = (x, y, r) => {
       const s = g.createRadialGradient(x, y, r * 0.35, x, y, r);
@@ -219,7 +226,7 @@ async function candles(card) {
         p.style.setProperty('--t', `${sec}s`);
         $('lines').append(p);
         snd.pencil(sec);
-        p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        glide(p, 0.42);
         const left = all - lit;
         hint.textContent = left ? `Yana ${left} ta sham qoldi` : '';
         list.find((x) => !x.classList.contains('lit'))?.classList.add('next');
@@ -324,7 +331,7 @@ function celebrate(card) {
   $('heading').style.fontSize = fit(card.heading, 62);
   $('sign').textContent = pretty(card.from);
   $('after').hidden = false;
-  document.querySelector('.finale').scrollIntoView({ behavior: 'smooth' });
+  glide(document.querySelector('.finale'), 0);
   setTimeout(() => { snd.shimmer(); fireworks(4); }, 600);
   if (card.photos.length) {
     $('photos').replaceChildren(...card.photos.map((src, i) => {

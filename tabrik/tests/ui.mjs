@@ -143,6 +143,24 @@ const cases = {
     clean(q);
   },
 
+  async 'bosh sahifadagi namuna sahifani sakratmaydi'() {
+    const p = await phone();
+    await p.goto(S.base);
+    await p.locator('.frame').evaluate((e) => scrollTo(0, e.offsetTop - 40));
+    const y = await p.evaluate(() => scrollY);
+    const f = p.frameLocator('#demo');
+    assert.equal(await f.locator('#frost').evaluate((e) => getComputedStyle(e).touchAction), 'auto');
+    await f.getByRole('button', { name: 'Derazani cherting' }).click();
+    await f.getByRole('button', { name: 'Artmasdan ochish' }).click();
+    for (let i = 0; i < 3; i++) await f.locator('.candle').nth(i).click();
+    await p.waitForTimeout(1200);
+    await shot(p, '15-namuna');
+    await f.locator('#after').waitFor();
+    await p.waitForTimeout(800);
+    assert.equal(await p.evaluate(() => scrollY), y);
+    clean(p);
+  },
+
   async 'savolli qulf'() {
     const id = await make({ question: 'Qayerda koʻrishganmiz?', answer: 'Buxoro', music: 'archa' });
     await approve(id);

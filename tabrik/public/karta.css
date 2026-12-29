@@ -27,8 +27,8 @@ main { position: relative; overflow-x: clip; max-width: 30rem; margin: 0 auto; p
 .wish { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding-top: max(40px, env(safe-area-inset-top)); }
 .for { font: 21px/1.2 Yeseva, serif; color: var(--soft); text-align: center; margin-bottom: 26px; }
 .lines { flex: 1; display: grid; align-content: center; gap: 16px; padding-bottom: 30px; }
-.lines p { font: 27px/1.32 Marck, 'Segoe Script', cursive; text-align: center; text-wrap: balance; white-space: pre-line; text-shadow: 0 1px 14px var(--veil); -webkit-mask: linear-gradient(100deg, #000 45%, transparent 55%) 0 0 / 230% 100% no-repeat; mask: linear-gradient(100deg, #000 45%, transparent 55%) 0 0 / 230% 100% no-repeat; animation: write var(--t) linear both; }
-.lines p.short { font-size: 32px; }
+.lines p { font: clamp(21px, 7vw, 27px)/1.32 Marck, 'Segoe Script', cursive; text-align: center; text-wrap: balance; white-space: pre-line; text-shadow: 0 1px 14px var(--veil); -webkit-mask: linear-gradient(100deg, #000 45%, transparent 55%) 0 0 / 230% 100% no-repeat; mask: linear-gradient(100deg, #000 45%, transparent 55%) 0 0 / 230% 100% no-repeat; animation: write var(--t) linear both; }
+.lines p.short { font-size: clamp(24px, 8.2vw, 32px); }
 @keyframes write { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
 
 .sill { position: sticky; bottom: 0; text-align: center; padding: 14px 0 max(18px, env(safe-area-inset-bottom)); }
@@ -84,7 +84,8 @@ main { position: relative; overflow-x: clip; max-width: 30rem; margin: 0 auto; p
 .again a { color: #3a1c06; background: var(--flame); font-weight: 700; text-decoration: none; padding: 15px 28px; border-radius: 14px; }
 
 .window { position: fixed; inset: 0; z-index: 5; overflow: hidden; transition: opacity 1.3s; }
-.window canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.window canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.window.wiping canvas { touch-action: none; }
 .window.gone { opacity: 0; pointer-events: none; }
 .window.tap { animation: tap .32s; }
 @keyframes tap { 25% { transform: scale(1.012); } 60% { transform: scale(.996); } }

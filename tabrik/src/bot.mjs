@@ -40,9 +40,34 @@ export async function setupBot(store, origin, newToken, code) {
   const token = await loadToken(store);
   if (!token) throw new UserError('Bot tokeni kiritilmagan');
   const me = await tg(token, 'getMe');
+  const rasm = await dress(token, me.id, origin);
   await tg(token, 'setWebhook', { url: `${origin}/api/bot`, secret_token: webhookSecret(token), allowed_updates: ['message', 'callback_query'] });
   const c = await getConfig(store);
-  return { bot: me.username, admins: c.admins.length, karta: Boolean(c.card), kod: Boolean(c.code) };
+  return { bot: me.username, admins: c.admins.length, karta: Boolean(c.card), kod: Boolean(c.code), rasm };
+}
+
+/** Bot nomi, tavsifi va rasmi. Egasi rasm qo'ygan bo'lsa tegilmaydi; bittasi xato bersa ham bot ishlayveradi. */
+async function dress(token, botId, origin) {
+  const texts = await Promise.allSettled([
+    tg(token, 'setMyName', { name: 'Tabriknoma' }),
+    tg(token, 'setMyDescription', { description: 'Tabriknoma egasi uchun bot: cheklar, savdo, karta va narxlar.\n\nBoshlash uchun pastdagi tugmani bosing va kirish kodingizni yozing.' }),
+    tg(token, 'setMyShortDescription', { short_description: 'Tabriknoma egasi uchun boshqaruv boti' }),
+    tg(token, 'setMyCommands', { commands: [{ command: 'start', description: 'Boshlash va qoʻllanma' }] }),
+  ]);
+  for (const t of texts) if (t.status === 'rejected') console.error('bot tavsifi:', String(t.reason));
+  try {
+    if ((await tg(token, 'getUserProfilePhotos', { user_id: botId, limit: 1 })).total_count > 0) return 'avvaldan bor';
+    const file = await fetch(`${origin}/og/bot.jpg`, { signal: AbortSignal.timeout(8000) });
+    if (!file.ok) return 'rasm topilmadi';
+    const form = new FormData();
+    form.set('photo', JSON.stringify({ type: 'static', photo: 'attach://rasm' }));
+    form.set('rasm', new Blob([await file.arrayBuffer()], { type: 'image/jpeg' }), 'bot.jpg');
+    await tg(token, 'setMyProfilePhoto', form);
+    return 'qoʻyildi';
+  } catch (e) {
+    console.error('bot rasmi:', String(e));
+    return String(e);
+  }
 }
 
 const verdictButtons = (o, origin) => ({
