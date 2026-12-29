@@ -11,4 +11,5 @@ DIR=$(mktemp -d); trap 'rm -rf "$DIR"' EXIT
 cp -r netlify netlify.toml package.json package-lock.json public src "$DIR"
 cd "$DIR"
 npm ci --omit=dev --silent
-$NETLIFY deploy --site "$SITE" --no-build --dir public --functions netlify/functions "${WHERE[@]}"
+$NETLIFY link --id "$SITE" >/dev/null
+$NETLIFY deploy --no-build --dir public --functions netlify/functions "${WHERE[@]}"
