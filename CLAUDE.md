@@ -12,6 +12,9 @@ Bitta dastur, har restoranning o'z papkasi bor: `brands/<nom>/`. Qaysi biri yig'
 - Umumiy kod o'zgarsa, hamma brend sinovdan o'tsin: `npm run e2e` va `BRAND=demood npm run e2e`.
 
 **DE MOOD** (`demood`): pitsa, vafli, muzqaymoq, ichimliklar. Buxoro shahri va Vobkentda filiali bor. Hali sotilmagan, egasiga ko'rsatish uchun namuna: menyu va narxlar Instagramidan, telefon, manzil, ish vaqti, yetkazish narxi va aksiyalar namuna. Kelishuvgacha faqat egasiga ko'rsatiladi.
+- Vercel loyihasi `de-mood`, manzil https://de-mood.vercel.app, bazasi `de-mood-db`. Telegram bot hali ulanmagan: egasidan yangi bot tokeni `request_credential` orqali so'raladi (host `de-mood.vercel.app`, header `X-Bot-Token`), keyin `/api/setup`.
+- Joylash (`.vercel` Moloko Myodga ulangan, shuning uchun loyiha o'zgaruvchi bilan ko'rsatiladi):
+  `VERCEL_ORG_ID=team_lW05d0vkum8peqVCi7pQXHvO VERCEL_PROJECT_ID=prj_Mc0oOeu2z85UZGNKI7oBc4auCeCr npx vercel deploy --prod --yes --token "$VERCEL_TOKEN"`
 
 **Moloko Myod** (`moloko`): shu hujjatning qolgan qismi asosan u haqida.
 
