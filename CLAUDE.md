@@ -57,6 +57,7 @@ Kafelardan mustaqil kichik sayt: odam yaqiniga havola qilib yuboriladigan jonli 
 - Toʻlov: har buyurtmaga alohida summa (narx + 1..99 soʻm). Egasi bank ilovasida aynan shu summani koʻrib, botda «Pul tushdi, ochilsin»ni bosadi. Tasdiqlanmaguncha server tabrik matnini hech kimga bermaydi.
 - Narxlar `public/catalog.js` da, egasi botda oʻzgartirsa omborga yoziladi va oʻshanisi ishlaydi.
 - Sinov: `cd tabrik && npm install`, keyin `npm test` (server), `npm run ui` (brauzer, rasmlar `.local/tabrik`), `npm run local` (http://localhost:3100). Bezak oʻzgarsa `node scripts/og.mjs`.
+- Bot: **@tabriknoma_uz242_bot**, ulangan. Nomi, tavsifi va rasmini (`og/bot.jpg`) `/api/setup` oʻzi qoʻyadi.
 - Sayt: https://tabriknoma-uz.netlify.app, id `26958503-61b4-4954-b224-0d2f4ca094c6`. Netlify bepul tarifda oʻng pastga «Powered by Netlify» belgisini qoʻyadi, bu tarif sharti: uni yashirmang, tugmalar undan tepada turadi.
 - Tilaklar uslubi: jonli, hazil aralash, aniq tafsilotli. «Uyingizdan kulgi arimasin» kabi balandparvoz gaplar faqat «Kattalarga» tilagida.
 - Joylash: `tabrik/scripts/deploy.sh <sayt-id> --prod` (15 kredit). Oʻzgaruvchi: `SETUP_SECRET`. Bot tokeni `request_credential` (host sayt manzili, header `X-Bot-Token`), keyin `POST /api/setup`, `x-setup-secret` va birinchi marta yoki kod unutilganda `x-admin-code` bilan.
