@@ -118,7 +118,7 @@ api.post('/setup', async (c) => {
   if (!secret || !safeEqual(c.req.header('x-setup-secret') ?? '', secret)) return c.body(null, 401);
   const adminCode = c.req.header('x-admin-code');
   if (adminCode) await setCode('admin', adminCode);
-  const bot = await setupBot(c.req.header('x-bot-token')?.trim());
+  const bot = await setupBot(new URL(c.req.url).origin, c.req.header('x-bot-token')?.trim());
   return c.json({ ...bot, admins: (await getTeam()).people.filter((p) => p.role === 'admin').length });
 });
 

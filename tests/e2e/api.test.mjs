@@ -39,7 +39,7 @@ test('bot tokeni himoyalangan soʻrov bilan kiritiladi', async () => {
   assert.equal((await B('GET', '/orders')).status, 500, 'yaroqsiz token saqlanmasin');
   assert.equal((await setup({ ...code, 'x-bot-token': TOKEN, 'x-admin-code': '12345678' })).status, 400);
   const r = await setup({ ...code, 'x-bot-token': TOKEN, 'x-admin-code': CODE });
-  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test', name: 'Moloko Myod Vobkent', admins: 0 });
+  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test', name: 'Moloko Myod Vobkent', photo: 'brendda rasm yoʻq', admins: 0 });
   assert.equal((await B('GET', '/orders')).status, 200);
 });
 
@@ -318,7 +318,7 @@ test('statistika va botni sozlash', async () => {
   assert.equal(s.days.length, 14);
   assert.ok(s.today.revenue > 0 && s.top.length > 0);
   const r = await fetch(`${BASE}/api/setup`, { method: 'POST', headers: { 'x-setup-secret': 'local-secret' } });
-  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test', name: 'Moloko Myod Vobkent', admins: 2 });
+  assert.deepEqual(await r.json(), { bot: 'local_test_bot', url: 'https://local.test', name: 'Moloko Myod Vobkent', photo: 'brendda rasm yoʻq', admins: 2 });
   assert.ok((await calls()).some((c) => c.method === 'setWebhook' && c.body.url === 'https://local.test/api/bot'));
 });
 

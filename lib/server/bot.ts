@@ -85,7 +85,7 @@ async function onCallback(q: NonNullable<Update['callback_query']>): Promise<voi
 }
 
 /** Botni shu ilovaga bog'laydi. Qayta-qayta chaqirsa ham zarari yo'q. */
-export async function setupBot(newToken?: string): Promise<{ bot: string; url: string; name: string }> {
+export async function setupBot(origin: string, newToken?: string): Promise<{ bot: string; url: string; name: string; photo: string }> {
   if (newToken !== undefined) {
     if (!/^\d+:[\w-]{20,}$/.test(newToken)) throw new UserError('Bu bot tokeniga oʻxshamaydi');
     await tg('getMe', {}, newToken).catch(() => {
@@ -96,18 +96,38 @@ export async function setupBot(newToken?: string): Promise<{ bot: string; url: s
   }
   const url = appUrl();
   const s = await getSettings();
-  const me = await tg<{ username: string }>('getMe');
+  const me = await tg<{ id: number; username: string }>('getMe');
   await tg('setWebhook', {
     url: `${url}/api/bot`,
     secret_token: await webhookSecret(),
     allowed_updates: ['message', 'callback_query'],
   });
-  const [name] = await Promise.all([
+  const [name, photo] = await Promise.all([
     syncProfile(s),
+    setPhoto(me.id, origin),
     tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Menyu', web_app: { url } } }),
     tg('setMyCommands', { commands: [{ command: 'start', description: 'Menyuni ochish' }] }),
   ]);
-  return { bot: me.username, url, name };
+  return { bot: me.username, url, name, photo };
+}
+
+/** Botning rasmi yo'q bo'lsa, brendning `public/bot.jpg` rasmini qo'yadi. Egasi qo'ygan rasmga tegmaydi. */
+async function setPhoto(botId: number, origin: string): Promise<string> {
+  try {
+    const now = await tg<{ total_count: number }>('getUserProfilePhotos', { user_id: botId, limit: 1 });
+    if (now.total_count > 0) return 'avvaldan bor';
+    const file = await fetch(`${origin}/bot.jpg`, { signal: AbortSignal.timeout(10_000) });
+    if (!file.ok) return 'brendda rasm yoʻq';
+    const form = new FormData();
+    form.set('photo', JSON.stringify({ type: 'static', photo: 'attach://rasm' }));
+    form.set('rasm', new Blob([await file.arrayBuffer()], { type: 'image/jpeg' }), 'bot.jpg');
+    await tg('setMyProfilePhoto', form);
+    return 'qoʻyildi';
+  } catch (e) {
+    // Rasm qo'yilmasa ham bot ishlayveradi.
+    console.error('bot rasmi:', String(e));
+    return String(e);
+  }
 }
 
 /** Bot nomi va tavsifini kafe ma'lumotiga moslaydi, Telegramda turgan nomni qaytaradi. */

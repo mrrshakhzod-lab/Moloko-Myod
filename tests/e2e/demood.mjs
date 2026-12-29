@@ -16,10 +16,13 @@ const noOverflow = async (page, where) => {
 };
 
 const O = client(owner);
-await fetch('http://localhost:3000/api/setup', {
-  method: 'POST',
-  headers: { 'x-setup-secret': 'local-secret', 'x-bot-token': '100:LOCAL_TEST_TOKEN_000000', 'x-admin-code': 'egasi-kodi-2027' },
-}).then(async (r) => assert.equal((await r.json()).name, 'DE MOOD Vobkent'));
+const setup = (headers) => fetch('http://localhost:3000/api/setup', { method: 'POST', headers: { 'x-setup-secret': 'local-secret', ...headers } }).then((r) => r.json());
+const first = await setup({ 'x-bot-token': '100:LOCAL_TEST_TOKEN_000000', 'x-admin-code': 'egasi-kodi-2027' });
+assert.deepEqual([first.name, first.photo], ['DE MOOD Vobkent', 'qoʻyildi']);
+assert.equal((await setup()).photo, 'avvaldan bor', 'egasi qoʻygan rasm almashib qolmasin');
+const photos = (await calls()).filter((c) => c.method === 'setMyProfilePhoto');
+assert.equal(photos.length, 1);
+assert.ok(photos[0].body.multipart > 100_000, 'rasm fayli bilan ketsin');
 assert.equal((await O('POST', '/login', { code: 'egasi-kodi-2027' })).status, 200);
 const { products, categories, settings } = (await client(buyer)('GET', '/bootstrap')).body;
 // Sinov kechasi ham o'tsin: kecha-kunduz ochiq

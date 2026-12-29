@@ -6,7 +6,7 @@ Kafe va restoranlar uchun buyurtma va yetkazib berish ilovasi. Egasi dasturchi e
 
 Bitta dastur, har restoranning o'z papkasi bor: `brands/<nom>/`. Qaysi biri yig'ilishini `BRAND` o'zgaruvchisi hal qiladi, yozilmasa `moloko`.
 
-- `brand.ts` (so'zlar, emoji, misollar), `seed.ts` (boshlang'ich menyu va sozlamalar), `Logo.tsx` (`Logo`, `Mark`), `theme.css` (ranglar, shrift, peshlavha), `public/` (rasmlar, `icon.svg`; yig'ishda umumiy `public/` ga ko'chadi, u gitda yo'q).
+- `brand.ts` (so'zlar, emoji, misollar), `seed.ts` (boshlang'ich menyu va sozlamalar), `Logo.tsx` (`Logo`, `Mark`), `theme.css` (ranglar, shrift, peshlavha), `public/` (rasmlar, `icon.svg`, `bot.jpg`; yig'ishda ildizdagi `public/` ga ko'chadi, faqat o'sha ildizdagisi gitda yo'q). `bot.jpg` bo'lsa, `/api/setup` uni rasmi yo'q botga o'zi qo'yadi.
 - Kodda `@brand/...` deb ulanadi (`next.config.ts`). Umumiy kodga restoran nomi yoki «shirinlik» kabi so'z yozmang: `brand.item`.
 - Yangi restoran: papkani nusxalab o'zgartiring, `tests/e2e/<nom>.mjs` yozing, alohida Vercel loyihasi va baza oching, loyihaga `BRAND=<nom>` qo'ying.
 - Umumiy kod o'zgarsa, hamma brend sinovdan o'tsin: `npm run e2e` va `BRAND=demood npm run e2e`.
