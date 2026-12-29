@@ -32,9 +32,10 @@ let prices = PRICES;
 /* ---------- Bosh sahifa ---------- */
 
 const SAMPLE = {
-  theme: 'tun', to: 'Dilnoza', from: 'Aziz', heading: 'Yangi yilingiz muborak!', music: 'mayin', photos: [], voice: null,
-  text: 'Bu yil siz bilan yaxshi oʻtdi. Uyingizdan kulgi arimasin. Orzularingiz ushalsin!',
-  gift: 'Kechki ovqat mendan. Soat yettida tayyor turing!',
+  demo: true,
+  theme: 'tun', to: 'Dilnoza', from: 'Aziz', heading: 'Yangi yil bilan!', music: 'mayin', photos: [], voice: null,
+  text: 'Telefonimda eng koʻp ochilgan chat seniki. Kulib yuborsang, gapim esimdan chiqadi. Yangi yilda birinchi xabarim ham senga!',
+  gift: 'Kechki ovqat mendan. Soat yettida tayyor tur!',
 };
 
 function feed(frame, card) {
@@ -69,14 +70,18 @@ function remember(o) {
 
 /* ---------- Yasash ---------- */
 
+/** Tayyor tilaklar: jonli gap, hazil va bitta aniq tafsilot. Umumiy balandparvoz tilaklar faqat «Kattalarga»da. */
 const TEMPLATES = {
-  Onamga: 'Onajon, bu yil ham har ishimda duoyingizni sezib turdim. Charchaganingizni bildirmay, bizni oʻylaganingiz uchun rahmat. Yangi yilda sogʻligingiz mustahkam boʻlsin. Kulib yursangiz, bizga shu yetadi.',
-  Doʻstimga: 'Doʻstim, bu yilni sensiz tasavvur qilolmayman. Qiyin kunlarda yonimda turganing esimda. Yangi yilda rejalaring bitta qolmay amalga oshsin. Choy mendan, gaplashadigan gap koʻp!',
-  Sevganimga: 'Bu yilning eng yaxshi kunlari sen kulgan kunlar boʻldi. Yoningda vaqt boshqacha oʻtadi. Yangi yilda ham qoʻlingni qoʻyib yubormayman. Seni yaxshi koʻraman.',
-  Ustozimga: 'Hurmatli ustoz, bergan bilimingiz har kuni asqotyapti. Sabringiz va mehringiz uchun rahmat. Yangi yilda sizga sogʻliq va xotirjamlik tilayman. Shogirdlaringiz yuzingizni yorugʻ qilsin.',
-  Hammaga: 'Eski yil yaxshi xotiralar bilan qolsin. Yangi yil uyingizga tinchlik va baraka olib kelsin. Dasturxoningiz toʻkin, yaqinlaringiz sogʻ boʻlsin. Bayramingiz muborak!',
-  'Tugʻilgan kun': 'Bugun sizning kuningiz! Yoshingizga yosh, kuchingizga kuch qoʻshilsin. Oʻylagan orzularingiz bitta qolmay ushalsin. Shamlarni yoqdingiz, endi tilak qiling.',
+  Doʻstimga: { heading: HEADINGS[2], text: 'Yana bir yil oʻtdi, biz esa hali ham oʻshamiz. Bahonalaringdan bitta kitob chiqadi. Lekin qiyin paytda telefonni birinchi boʻlib sen koʻtargansan. Yangi yilda pulimiz koʻp, uyqumiz toʻliq boʻlsin. Qarzingni kechirdim... Hazil, kechirmadim!' },
+  Sevganimga: { heading: HEADINGS[1], text: 'Telefonimda eng koʻp ochilgan chat seniki. Kulib yuborsang, nima demoqchi boʻlganim esimdan chiqadi. Bu yil koʻp narsa oʻzgardi, sen haqingdagi fikrim oʻzgarmadi. Yangi yilda birinchi xabarim ham senga boʻladi. Hozir jilmayib turibsan, toʻgʻrimi?' },
+  Onamga: { heading: HEADINGS[0], text: 'Onajon, «yetib oldingmi?» degan qoʻngʻirogʻingizni hech narsaga almashmayman. Baʼzan shoshib goʻshakni tez qoʻyaman, keyin oʻzim xafa boʻlaman. Qayerda ovqatlansam ham, sizniki boshqacha. Yangi yilda koʻproq qoʻngʻiroq qilaman, soʻz beraman. Sizni juda yaxshi koʻraman.' },
+  Dadamga: { heading: HEADINGS[0], text: 'Dada, «puling bormi?» degan savolingiz aslida «seni yaxshi koʻraman» degani ekan. Buni kech tushundim. Men ham sizni yaxshi koʻraman. Yangi yilda bu savolni endi men sizga beray!' },
+  Hamkasbga: { heading: HEADINGS[1], text: 'Hisobot, majlis, yana hisobot. Shularning hammasiga birga chidadik! Yangi yilda majlislar qisqa, oyliklar uzun boʻlsin. Choy navbati esa baribir sizniki.' },
+  Ustozimga: { heading: HEADINGS[0], text: 'Ustoz, «bu menga kerak boʻlmaydi» deb oʻylagan darslarimning hammasi kerak boʻldi. Oʻshanda sabr qilganingiz uchun rahmat. Menga oʻxshagan shogird bilan oson boʻlmagandir! Yangi yilda hamma uy vazifasini vaqtida topshirsin.' },
+  Kattalarga: { heading: HEADINGS[0], text: 'Yangi yilingiz muborak boʻlsin! Uyingizga tinchlik, dasturxoningizga baraka tilaymiz. Salomatligingiz mustahkam boʻlsin. Bizni duodan qoldirmang.' },
+  'Tugʻilgan kun': { heading: HEADINGS[3], theme: 'bayram', music: 'birthday', text: 'Bugun hamma xabar ham, hamma tort ham senga! Yoshingni soʻramaymiz, tort qayerda deb soʻraymiz. Bu yil orzu qilganing oʻzi eshigingni taqillatib kelsin. Shamlarni yoqding, endi koʻzingni yumib tilak qil. Qildingmi? Unda bayram boshlandi!' },
 };
+const isTemplate = (text) => Object.values(TEMPLATES).some((t) => t.text === text);
 const nextNewYear = () => `${new Date().getFullYear() + 1}-01-01T00:00`;
 
 const draft = { to: '', from: '', text: '', heading: HEADINGS[0], theme: 'tun', music: 'jingle', gift: '', question: '', answer: '', opensAt: nextNewYear(), on: {}, ...saved('qoralama', {}) };
@@ -183,10 +188,14 @@ for (const name of ['to', 'from', 'text', 'heading']) {
   };
 }
 const setField = (name, v) => { form.elements[name].value = v; form.elements[name].oninput(); };
-paintTemplates = chips($('templates'), Object.keys(TEMPLATES), (k) => draft.text === TEMPLATES[k], (k) => {
-  if (draft.text.trim() && !Object.values(TEMPLATES).includes(draft.text) && !confirm('Yozganingiz oʻrniga tayyor tilak qoʻyilsinmi?')) return;
-  setField('text', TEMPLATES[k]);
-  if (k === 'Tugʻilgan kun') { setField('heading', HEADINGS[2]); draft.theme = 'bayram'; draft.music = 'birthday'; drawThemes(); drawExtras(); keep(); }
+paintTemplates = chips($('templates'), Object.keys(TEMPLATES), (k) => draft.text === TEMPLATES[k].text, (k) => {
+  if (draft.text.trim() && !isTemplate(draft.text) && !confirm('Yozganingiz oʻrniga tayyor tilak qoʻyilsinmi?')) return;
+  const { text, heading, ...style } = TEMPLATES[k];
+  Object.assign(draft, style);
+  setField('text', text);
+  setField('heading', heading);
+  drawThemes();
+  drawExtras();
 });
 paintHeading = chips($('heading-chips'), HEADINGS, (h) => draft.heading === h, (h) => setField('heading', h));
 countCandles();
@@ -309,7 +318,7 @@ function preview() {
   stopTune();
   const c = card();
   const f = el('iframe', { title: 'Tabrik', allow: 'autoplay' });
-  feed(f, { ...c, to: c.to || 'Dilnoza', from: c.from || 'Aziz', heading: c.heading || HEADINGS[0], text: c.text || TEMPLATES.Hammaga });
+  feed(f, { ...c, to: c.to || 'Dilnoza', from: c.from || 'Aziz', heading: c.heading || HEADINGS[0], text: c.text || TEMPLATES.Doʻstimga.text });
   f.src = '/karta.html';
   $('viewer-box').replaceChildren(f);
   $('viewer').showModal();

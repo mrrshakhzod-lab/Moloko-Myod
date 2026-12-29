@@ -39,7 +39,7 @@ export const TUNES = [
   { id: 'birthday', name: 'Tugʻilgan kun' },
 ];
 
-export const HEADINGS = ['Yangi yilingiz muborak!', 'Yangi yiling muborak!', 'Tugʻilgan kuningiz muborak!', 'Tugʻilgan kuning muborak!'];
+export const HEADINGS = ['Yangi yilingiz muborak!', 'Yangi yil bilan!', 'Bu yil bizniki!', 'Tugʻilgan kuning bilan!', 'Tugʻilgan kuningiz muborak!'];
 
 export const money = (n) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}\u00a0soʻm`;
 

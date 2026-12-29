@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { start } from '../scripts/local.mjs';
 import { PRICES, total } from '../public/catalog.js';
+import { pieces } from '../public/gaplar.js';
 import { parseCard, webhookSecret } from '../src/bot.mjs';
 
 const TOKEN = '123456:SINOV_sinov_SINOV_sinov_1234567';
@@ -33,6 +34,13 @@ test('narx: qoʻshimchalar qoʻshiladi, hammasi birga arzonroq', () => {
   assert.equal(total(['ovoz', 'musiqa'], PRICES), 35000);
   assert.equal(total(['ovoz', 'rasmlar', 'sovga', 'musiqa', 'savol', 'vaqt'], PRICES), 45000);
   assert.equal(total(['ovoz', 'rasmlar', 'sovga'], PRICES), 45000);
+});
+
+test('tilak gaplarga boʻlinadi, iqtibos ichida uzilmaydi', () => {
+  assert.deepEqual(pieces('Onajon, «yetib oldingmi?» deysiz. Rahmat!\nSizni sogʻindim'), ['Onajon, «yetib oldingmi?» deysiz.', 'Rahmat!', 'Sizni sogʻindim']);
+  assert.deepEqual(pieces('U dedi: «Boʻldi!» Keyin kuldi... Hazil.'), ['U dedi: «Boʻldi!»', 'Keyin kuldi...', 'Hazil.']);
+  assert.equal(pieces('Bir. Ikki. Uch. Toʻrt. Besh. Olti. Yetti. Sakkiz.').length, 6);
+  assert.deepEqual(pieces('nuqtasiz tilak'), ['nuqtasiz tilak']);
 });
 
 test('karta: xato raqam qabul qilinmaydi', () => {

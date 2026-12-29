@@ -432,6 +432,7 @@ async function openLive(id) {
 /** Yasash sahifasidagi ko'rish: mazmun serverga bormaydi, shu telefonning o'zidan keladi. */
 async function openPreview(card) {
   dress(card.theme);
+  document.body.classList.toggle('demo', Boolean(card.demo));
   frost(card.theme);
   await waitKnock(card);
   if (card.question) await askQuestion(card.question, async (a) => ({ ok: plain(a) === plain(card.answer), error: `Koʻrishda javob: ${card.answer}` }));

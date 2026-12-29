@@ -65,7 +65,7 @@ const cases = {
     await p.getByLabel('Kimdan').fill('Aziz');
     await p.locator('#next').click();
     await p.getByRole('button', { name: 'Onamga' }).click();
-    await p.getByText('4 ta sham chiqadi').waitFor();
+    await p.getByText('5 ta sham chiqadi').waitFor();
     await p.locator('#next').click();
     await p.getByText('Suzani').click();
     await p.locator('#next').click();
@@ -119,7 +119,7 @@ const cases = {
     assert.equal(await q.title(), 'Dilnoza opa, sizga tabrik bor');
     await q.getByRole('button', { name: 'Derazani cherting' }).click();
     await wipe(q);
-    assert.equal(await light(q), 4);
+    assert.equal(await light(q), 5);
     await q.locator('#after').waitFor();
     const pic = q.locator('.photos figure').first();
     await pic.scrollIntoViewIfNeeded();
@@ -159,6 +159,34 @@ const cases = {
     await p.waitForTimeout(800);
     assert.equal(await p.evaluate(() => scrollY), y);
     clean(p);
+  },
+
+  async 'Netlify belgisi tugmalarni yopmaydi'() {
+    const p = await phone();
+    const badge = (page) => page.evaluate(() => {
+      const f = document.createElement('iframe');
+      f.id = 'nl-badge-frame';
+      f.style.cssText = 'position:fixed;bottom:0;right:0;border:0;width:201px;height:64px;z-index:2147483645;background:#132832';
+      document.body.append(f);
+    });
+    const free = (sel) => p.locator(sel).evaluateAll((all) => all.every((e) => {
+      const r = e.getBoundingClientRect();
+      return [r.left + 4, r.right - 4].every((x) => document.elementFromPoint(x, r.bottom - 6)?.closest('button') === e);
+    }));
+    await p.goto(`${S.base}/#yasash`);
+    await badge(p);
+    assert.ok(await free('#next'), 'Davom tugmasi');
+    const id = await make({ text: 'Bir. Ikki. Uch. Toʻrt. Besh. Olti.' });
+    await approve(id);
+    await p.goto(`${S.base}/t/${id}`);
+    await badge(p);
+    await p.getByRole('button', { name: 'Derazani cherting' }).click();
+    await p.locator('#skip').waitFor();
+    assert.ok(await free('#skip'), 'Artmasdan ochish tugmasi');
+    await p.locator('#skip').click();
+    await p.locator('#window').waitFor({ state: 'hidden' });
+    assert.ok(await free('.candle'), 'shamlar');
+    await shot(p, '16-belgi');
   },
 
   async 'savolli qulf'() {

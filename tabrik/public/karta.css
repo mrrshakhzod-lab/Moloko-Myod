@@ -34,6 +34,12 @@ main { position: relative; overflow-x: clip; max-width: 30rem; margin: 0 auto; p
 .sill { position: sticky; bottom: 0; text-align: center; padding: 14px 0 max(18px, env(safe-area-inset-bottom)); }
 .sill::before { content: ''; position: absolute; inset: auto -22px 0; height: 34px; background: linear-gradient(#8a5a34, #5a3519); border-top: 3px solid #b98050; box-shadow: 0 -10px 30px rgb(0 0 0 / .25); }
 .t-muz .sill::before { background: linear-gradient(#fff, #cfe3ec); border-color: #fff; }
+/* Netlify belgisi o'ng pastda 64 px joy oladi: shamlar va tugma undan tepada tursin */
+body:not(.demo):has(#nl-badge-frame) .sill { padding-bottom: 66px; }
+body:not(.demo):has(#nl-badge-frame) .sill::before { height: 82px; }
+body:not(.demo):has(#nl-badge-frame) .skip { bottom: 72px; }
+body:has(#nl-badge-frame) .again { padding-bottom: 90px; }
+body.demo #nl-badge-frame { display: none !important; } /* namunani o'rab turgan sahifada belgi bor */
 .hint { font-weight: 600; margin-bottom: 8px; text-shadow: 0 1px 10px var(--veil); }
 .candles { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: clamp(0px, 1.5vw, 10px); }
 .candle { width: 54px; height: 122px; padding: 0; border: 0; background: none; position: relative; touch-action: manipulation; }
